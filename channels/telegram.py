@@ -28,6 +28,7 @@ class Telegram(Channel):
     bidirectional = True
 
     def __init__(self, token: str, owner_id: str, store: Store, links: dict[str, str] | None = None):
+        self.token = token
         self.links = links or {}
         self.owner_id = owner_id
         self.store = store

@@ -83,3 +83,20 @@ def test_fallback_keeps_controls(env):
     run(bot.send("去 邮箱 收件箱"))
     assert "entities" not in calls[-1]
     run(bot.close())
+
+
+def test_media_download(env):
+    import httpx
+    bot=Telegram("fake","7",env[0])
+    async def api(method,**kw):
+        return {"file_path":"photos/1.jpg"}
+    def serve(request):
+        assert request.url.path=="/file/botfake/photos/1.jpg"
+        return httpx.Response(200,content=b"image")
+    async def check():
+        await bot.http.aclose()
+        bot._api=api
+        bot.http=httpx.AsyncClient(transport=httpx.MockTransport(serve))
+        assert await bot.media({"file_id":"x"})==b"image"
+        await bot.close()
+    run(check())
