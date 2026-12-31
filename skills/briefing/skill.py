@@ -8,7 +8,7 @@ from datetime import timedelta
 from core import timeutil, settings
 from core.approval import offer, track_choices
 from core.reports import report
-from core.types import INFO, NOTIFY_OWNER, STORE_READ_ALL, Command, Job, Skill
+from core.types import NOTIFY_OWNER, STORE_READ_ALL, Command, Job, Skill
 from skills.obsidian import vault
 from skills.obsidian.skill import vault_dir
 
@@ -138,12 +138,6 @@ class BriefingSkill(Skill):
                 if d in offsets and not any(x["id"]==t["id"] for x in current):
                     lines.append(f"{t['kind']} · {t['deadline']} · {t['title'][:90]}")
         if settings.enabled(s, "quiet"):
-            plan = s.one("SELECT name FROM fitness_plan WHERE weekday=?", (now.isoweekday(),))
-            if plan and not s.one("SELECT 1 FROM workouts WHERE day=?", (day,)):
-                lines.append(f"今天练{plan['name']}，动作见 /workout。")
-                note = settings.get(s, "fitness.reminder_note", "")
-                if note:
-                    lines[-1] += "\n" + note[:160]
             if review := s.kv_get("digest.review"):
                 lines.append(review)
         await self._digest(lines, day, current)

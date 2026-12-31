@@ -1,5 +1,4 @@
-"""Telegram text entities. No markup interpreter, model-provided URLs or link previews.
-Links only come from [channels.telegram.links] in config.toml."""
+"""Telegram text entities. No markup interpreter, model-provided URLs or link previews."""
 import re
 
 HEAD = re.compile(r"(?m)^(?:[📌✅📧⏰⚠🔎🏋🟢🔴🟡]\ufe0f?[ \t]*[^\n]{1,24}|先处理|需要你处理|不用操作|已处理|暂时不用管|今天截止|建议先处理)[：:]?[ \t]*$")
@@ -50,13 +49,7 @@ def chunks(text, limit=4000):
         start = end
 
 
-def _label(links):
-    return re.compile("|".join(re.escape(k).replace(r"\ ",r"[ \t]*") for k in sorted(links,key=len,reverse=True)),re.I)
-
-
-def entities(text, style=True, links=None, used=None):
-    """links: {label: url}. A label written in the text becomes a link, at most two per message."""
-    used = set() if used is None else used
+def entities(text):
     spans = []
 
     def add(match, kind, group=0, **fields):
@@ -66,18 +59,10 @@ def entities(text, style=True, links=None, used=None):
         spans.append((a,b,{"type":kind,**fields}))
         return True
 
-    if links:
-        for m in _label(links).finditer(text):
-            if len(used)>=2:
+    for pattern,kind,group,cap in ((HEAD,"bold",0,3),(ITEM,"bold",1,4),(CASE,"code",0,2)):
+        for m in pattern.finditer(text):
+            if add(m,kind,group):
+                cap -= 1
+            if not cap:
                 break
-            url = next(v for k,v in links.items() if k.replace(" ","").casefold()=="".join(m[0].split()).casefold())
-            if url not in used and add(m,"text_link",url=url):
-                used.add(url)
-    if style:
-        for pattern,kind,group,cap in ((HEAD,"bold",0,3),(ITEM,"bold",1,4),(CASE,"code",0,2)):
-            for m in pattern.finditer(text):
-                if add(m,kind,group):
-                    cap -= 1
-                if not cap:
-                    break
     return [dict(data,offset=units(text[:a]),length=units(text[a:b])) for a,b,data in sorted(spans)]

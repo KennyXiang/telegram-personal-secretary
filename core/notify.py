@@ -31,7 +31,7 @@ class Notifier:
             if kind != "important" and s.kv_get(stamp) == key:
                 self.record(kind, "相同事件已发送")
                 return False
-            if kind in ("fitness", "review") and settings.enabled(s, "quiet") and self.batch:
+            if kind == "review" and settings.enabled(s, "quiet") and self.batch:
                 if kind == "review":
                     s.kv_set("digest.review", text[:800])
                 self.record(kind, "合并到早报")

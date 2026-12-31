@@ -5,18 +5,22 @@ atomically so a sync never picks up a half-written note.
 Write rules: never change text the owner wrote. The only writes are
 appending a task / a diary paragraph to a daily note (created from the template if there is one), both
 starting with 「由助手代写」, and checking off one exact task line the owner said is done.
-Folder names and headings come from [skills.obsidian] in config.toml; see Layout.
 """
 from __future__ import annotations
 
 import hashlib
 import os
 import re
-from dataclasses import dataclass, fields
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
+DAILY = "Daily"                    # daily notes are Daily/YYYY-MM-DD.md
+TEMPLATE = "Templates/Daily.md"    # used for new daily notes when the file exists
+SKIP_PREFIXES = ("Templates/",)    # never read or written
 MARK = "由助手代写"
+TASKS_HEADING = "## 待办"
+DIARY_HEADING = "## 日记"
+SECTION_NAMES = {"待办", "日记"}
 CONFLICT = ".sync-conflict-"  # Syncthing's copy when two devices changed the same note
 
 TASK_RE = re.compile(r"^(\s*)[-*+] \[(.)\] (.*)$")
@@ -30,40 +34,11 @@ class OpError(Exception):
     pass
 
 
-@dataclass(frozen=True)
-class Layout:
-    daily_dir: str = "Daily"                # daily notes are <daily_dir>/YYYY-MM-DD.md
-    template: str = "Templates/Daily.md"    # used for new daily notes when the file exists
-    skip_dirs: tuple[str, ...] = ("Templates",)   # never read or written
-    tasks_heading: str = "## 待办"
-    diary_heading: str = "## 日记"
-    other_headings: tuple[str, ...] = ()    # further section names to ignore when sampling diary style
-    nav: str = ""                           # line at the top of new notes; {prev} and {next} are dates
-
-    @property
-    def skip_prefixes(self) -> tuple[str, ...]:
-        return tuple(d.strip("/") + "/" for d in self.skip_dirs if d.strip("/"))
-
-    @property
-    def section_names(self) -> set[str]:
-        return {h.lstrip("# ").strip() for h in (self.tasks_heading, self.diary_heading, *self.other_headings)}
-
-
-layout = Layout()
-
-
-def configure(cfg: dict) -> None:
-    """Set the layout from [skills.obsidian]; anything not given goes back to the default."""
-    global layout
-    known = {f.name for f in fields(Layout)}
-    layout = Layout(**{k: tuple(v) if isinstance(v, list) else v for k, v in cfg.items() if k in known})
-
-
 # --- reading -------------------------------------------------------------------------
 def md_files(root: Path):
     for p in sorted(root.rglob("*.md")):
         rel = p.relative_to(root).as_posix()
-        if any(part.startswith(".") for part in rel.split("/")) or rel.startswith(layout.skip_prefixes) or CONFLICT in p.name:
+        if any(part.startswith(".") for part in rel.split("/")) or rel.startswith(SKIP_PREFIXES) or CONFLICT in p.name:
             continue
         yield rel, p
 
@@ -107,7 +82,6 @@ def scan_tasks(root: Path) -> list[dict]:
 
 def own_writing(text: str) -> str:
     """Prose the owner wrote in a diary: no headings, tasks, links, code, or 「由助手代写」 blocks."""
-    names = layout.section_names
     out, fenced, ours = [], False, False
     for line in text.split("\n"):
         s = line.strip()
@@ -115,7 +89,7 @@ def own_writing(text: str) -> str:
             fenced = not fenced
             continue
         bare = s.strip("*_#> ").strip()
-        if s.startswith("#") or bare in names:  # headings, with or without Markdown marks
+        if s.startswith("#") or bare in SECTION_NAMES:  # headings, with or without Markdown marks
             ours = False
             continue
         if bare == MARK:
@@ -130,7 +104,7 @@ def own_writing(text: str) -> str:
 def diary_samples(root: Path, max_chars: int = 2000, per_entry: int = 600) -> list[dict]:
     """Recent diary passages in the owner's own words, newest first — a style reference for ghost-writing."""
     out, total = [], 0
-    for p in sorted((root / layout.daily_dir).glob("*.md"), reverse=True):
+    for p in sorted((root / DAILY).glob("*.md"), reverse=True):
         t = own_writing(p.read_text(encoding="utf-8", errors="replace"))
         if len(t) < 40:
             continue
@@ -156,7 +130,7 @@ def search(root: Path, query: str, limit: int = 20) -> list[dict]:
 def safe_path(root: Path, rel: str) -> Path:
     parts = rel.split("/")
     if (not rel.endswith(".md") or rel.startswith("/") or any(p in ("", ".", "..") or p.startswith(".") for p in parts)
-            or rel.startswith(layout.skip_prefixes) or CONFLICT in rel):
+            or rel.startswith(SKIP_PREFIXES) or CONFLICT in rel):
         raise OpError(f"不允许的路径：{rel}")
     p = (root / rel).resolve()
     if root.resolve() not in p.parents:
@@ -172,16 +146,13 @@ def _day(s) -> str:
 
 
 def daily_text(root: Path, day: str) -> str:
-    d = date.fromisoformat(day)
-    nav = (layout.nav.replace("{prev}", str(d - timedelta(days=1)))
-           .replace("{next}", str(d + timedelta(days=1))))
-    tpl = root / layout.template
+    tpl = root / TEMPLATE
     if tpl.exists():
-        s = re.sub(r"<%\*.*?%>", lambda _: nav, tpl.read_text(encoding="utf-8"), count=1, flags=re.S)
+        s = re.sub(r"<%\*.*?%>", "", tpl.read_text(encoding="utf-8"), count=1, flags=re.S)
         s = s.replace("<% tp.file.title %>", day)
         if "<%" not in s:
             return s
-    return (f"{nav}\n\n" if nav else "") + f"{layout.diary_heading}\n\n\n{layout.tasks_heading}\n"
+    return f"{DIARY_HEADING}\n\n\n{TASKS_HEADING}\n"
 
 
 def insert_in_section(text: str, heading: str, block: str, tight: bool) -> str:
@@ -222,7 +193,7 @@ def apply(root: Path, op: dict, today: str | None = None) -> str:
     kind = op.get("op")
     if kind in ("add_task", "append_diary"):
         day = _day(op.get("date"))
-        rel = f"{layout.daily_dir}/{day}.md"
+        rel = f"{DAILY}/{day}.md"
         p = safe_path(root, rel)
         text = p.read_text(encoding="utf-8") if p.exists() else daily_text(root, day)
         if kind == "add_task":
@@ -231,12 +202,12 @@ def apply(root: Path, op: dict, today: str | None = None) -> str:
                 line += f" ⏳ {_day(op['scheduled'])}"
             if op.get("due"):
                 line += f" 📅 {_day(op['due'])}"
-            text = insert_in_section(text, layout.tasks_heading, line, tight=True)
+            text = insert_in_section(text, TASKS_HEADING, line, tight=True)
         else:
             body = str(op.get("text") or "").strip()
             if not body:
                 raise OpError("内容为空")
-            text = insert_in_section(text, layout.diary_heading, f"{MARK}\n\n{body}", tight=False)
+            text = insert_in_section(text, DIARY_HEADING, f"{MARK}\n\n{body}", tight=False)
         _write(p, text)
         return rel
     if kind == "complete_task":

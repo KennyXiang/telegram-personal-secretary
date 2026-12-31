@@ -30,16 +30,6 @@ not done
 """
 
 
-NAV = "[[Daily/{prev}|前一天]] · [[Daily/{next}|后一天]]"
-
-
-@pytest.fixture(autouse=True)
-def default_layout():
-    vault.configure({})
-    yield
-    vault.configure({})
-
-
 def make_vault(root: Path) -> Path:
     (root / "Templates").mkdir(parents=True)
     (root / "Templates/Daily.md").write_text(TEMPLATE)
@@ -60,12 +50,11 @@ def test_parse_skips_code_templates_and_hidden(tmp_path):
 
 
 def test_apply_add_task_creates_daily_from_template(tmp_path):
-    vault.configure({"nav": NAV})
     root = make_vault(tmp_path)
     vault.apply(root, {"op": "add_task", "date": "2026-11-20", "text": "交报告\n第二行", "due": "2026-11-25"})
     vault.apply(root, {"op": "add_task", "date": "2026-11-20", "text": "读书"})
     s = (root / "Daily/2026-11-20.md").read_text()
-    assert "[[Daily/2026-11-19|前一天]]" in s and "<%" not in s and "due on 2026-11-20" in s
+    assert "<%" not in s and "due on 2026-11-20" in s
     assert "<!-- 输入 - [ ] 内容 -->\n- [ ] 由助手代写：交报告 第二行 📅 2026-11-25\n- [ ] 由助手代写：读书\n\n\n## 回顾" in s
 
 
@@ -137,25 +126,6 @@ def test_diary_samples_only_owner_prose(tmp_path):
     assert [x["date"] for x in s] == ["2026-11-18"]
     assert "超市" in s[0]["text"] and "前一天" not in s[0]["text"]
     assert "助手写的" not in vault.own_writing((root / "Daily/2026-11-17.md").read_text())
-    vault.configure({"other_headings": ["回顾"]})
-    old = "日记\n*由助手代写*\n助手写的段落\n回顾\n我自己的复盘"
-    assert vault.own_writing(old) == "我自己的复盘"
+    old = "日记\n*由助手代写*\n助手写的段落\n待办\n我自己的补充"
+    assert vault.own_writing(old) == "我自己的补充"
 
-
-def test_custom_layout_is_shared_by_skills(env, tmp_path):
-    from core.context import Context
-    from skills.life.skill import Life
-    store, notify, _, llm = env
-    root = tmp_path / "custom"
-    o = ObsidianSkill()
-    run(o.setup(Context(store, notify, llm, {
-        "vault_dir": str(root), "daily_dir": "Journal", "skip_dirs": ["Private"],
-        "tasks_heading": "# Tasks", "diary_heading": "# Log"})))
-    run(o.write_diary("第一段", day="2026-11-17"))
-    run(o.add_task("寄文件"))
-    assert (root / "Journal/2026-11-17.md").read_text().startswith("# Log\n\n由助手代写\n\n第一段\n\n")
-    run(setup_skill(Life(), env).capture("灵感", "新想法"))
-    today = (root / f"Journal/{timeutil.now().date()}.md").read_text()
-    assert "新想法" in today and "- [ ] 由助手代写：寄文件" in today
-    assert "error" in run(o.read_note("Private/x.md"))
-    run(ObsidianSkill().setup(Context(store, notify, llm)))  # back to the default vault

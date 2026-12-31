@@ -78,14 +78,14 @@ def test_mail_matches_track_and_is_promoted(env):
 
 def test_daily_summary(env):
     store = env[0]
-    llm = FakeLLM(store, [{"role": "assistant", "content": "聊了健身计划。"}])
+    llm = FakeLLM(store, [{"role": "assistant", "content": "聊了周末计划。"}])
     m = mem_skill(env, llm=llm)
     run(m.summarize_day())                         # no messages → no LLM call
     assert llm.seen == []
-    store.execute("INSERT INTO messages(role,content) VALUES('user','今天练腿了')")
+    store.execute("INSERT INTO messages(role,content) VALUES('user','今天去爬山了')")
     run(m.summarize_day())
-    assert "今天练腿了" in llm.seen[0][1]["content"]
-    assert store.one("SELECT summary FROM daily_summaries")["summary"] == "聊了健身计划。"
+    assert "今天去爬山了" in llm.seen[0][1]["content"]
+    assert store.one("SELECT summary FROM daily_summaries")["summary"] == "聊了周末计划。"
 
 
 def test_seed_is_idempotent(env):
@@ -93,7 +93,7 @@ def test_seed_is_idempotent(env):
     later = (timeutil.now() + timedelta(days=2)).strftime("%Y-%m-%d %H:%M")
     data = {"memories": [{"content": "a", "pinned": True}], "tracks": [{"title": "t", "keywords": ["k"]}],
             "todos": [{"title": "交房租", "remind_at": later}]}
-    assert run(seed.run(store, data)) == {"memories": 1, "tracks": 1, "todos": 1, "plan_days": 0, "skipped": 0}
+    assert run(seed.run(store, data)) == {"memories": 1, "tracks": 1, "todos": 1, "skipped": 0}
     assert run(seed.run(store, data))["skipped"] == 3
     store.execute("DELETE FROM memories")              # owner deleted it…
     assert run(seed.run(store, data))["memories"] == 0  # …so a re-import must not bring it back

@@ -1,4 +1,4 @@
-"""Import a seed file of memories / tracks / todos / fitness plan. Safe to re-run: anything imported before
+"""Import a seed file of memories / tracks / reminders. Safe to re-run: anything imported before
 (recorded in kv "seed.imported") is skipped, even if the owner has since edited or deleted it.
 
     python -m skills.memory.seed /data/seed.json          # in the container
@@ -6,8 +6,7 @@
 
 Seed format: {"memories": [{"content", "category", "pinned"}],
               "tracks":   [{"title", "keywords", "status", "next_check", "note"}],
-              "todos":    [{"title", "due", "remind_at", "note"}],
-              "fitness_plan": [{"weekday": 1-7, "name", "exercises"}]}
+              "todos":    [{"title", "remind_at", "note"}]}
 Keep the seed file out of git (it holds personal data).
 """
 from __future__ import annotations
@@ -24,7 +23,6 @@ from core.context import Context
 from core.llm import LLM
 from core.notify import Notifier
 from core.store import Store
-from skills.fitness.skill import FitnessSkill
 from skills.memory.skill import MemorySkill
 from skills.todo.skill import TodoSkill
 
@@ -34,9 +32,7 @@ async def run(store: Store, seed: dict) -> dict:
     mem, todo = MemorySkill(), TodoSkill()
     await mem.setup(ctx)
     await todo.setup(ctx)
-    fit = FitnessSkill()
-    await fit.setup(ctx)
-    n = {"memories": 0, "tracks": 0, "todos": 0, "plan_days": 0, "skipped": 0}
+    n = {"memories": 0, "tracks": 0, "todos": 0, "skipped": 0}
     done = set(store.kv_get("seed.imported", []))
 
     def first_time(key: str) -> bool:
@@ -68,14 +64,6 @@ async def run(store: Store, seed: dict) -> dict:
         # todos now live in Obsidian; only timed reminders are seeded here
         r = await todo.add_reminder(t["title"], t.get("remind_at"), note=t.get("note")) if t.get("remind_at") else {}
         n["todos" if "added" in r else "skipped"] += 1
-    for p in seed.get("fitness_plan", []):
-        if not first_time(f"p:{p['weekday']}"):
-            continue
-        if store.one("SELECT weekday FROM fitness_plan WHERE weekday=?", (p["weekday"],)):
-            n["skipped"] += 1
-            continue
-        await fit.set_plan(p["weekday"], p["name"], p["exercises"])
-        n["plan_days"] += 1
     store.kv_set("seed.imported", sorted(done))
     return n
 

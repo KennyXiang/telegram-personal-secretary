@@ -25,23 +25,23 @@ def test_release_coverage():
 
 def test_live_handbook(tmp_path,monkeypatch):
     monkeypatch.setenv("SECRETARY_DATA_DIR",str(tmp_path))
-    monkeypatch.delenv("SECRETARY_ASR_KEY",raising=False)
-    monkeypatch.setenv("DEEPSEEK_API_KEY","secret-for-test")
+    monkeypatch.delenv("ASR_API_KEY",raising=False)
+    monkeypatch.setenv("LLM_API_KEY","secret-for-test")
     async def check():
-        a=App({"skills":{"enabled":["life","chat","memory"]},"admin":{"enabled":False}},True)
+        a=App({"llm":{"model":"test-model","vision":True},"skills":{"enabled":["life","chat","memory"]},"admin":{"enabled":False}},True)
         await a.setup()
         a.channels.append(SimpleNamespace(name="telegram"))
         async def cmd(text):
             return await a.brain.handle(Message("telegram","7",text))
         before=await cmd("/abilities")
         assert "secret-for-test" not in before and "邮件未加载" in before
-        assert "语音转写已关闭" in before and "图片理解" in before
-        settings.put(a.store,"assistant.voice",True)
+        assert "语音转写缺少服务配置" in before and "图片理解当前模型不可用" not in before
+        settings.put(a.store,"assistant.voice",False)
         settings.put(a.store,"assistant.style",False)
         settings.put(a.store,"chat.enabled",False)
-        settings.put(a.store,"llm.model","other")
+        a.llm.vision=False
         after=await cmd("/abilities")
-        assert "语音转写缺少服务配置" in after and "轻量排版已关闭" in after
+        assert "语音转写已关闭" in after and "轻量排版已关闭" in after
         assert "主动聊天已关闭" in after and "图片理解当前模型不可用" in after
         assert "D19" in await cmd("/updates D19") and "D18" not in await cmd("/updates D19")
         assert "没有这个版本" in await cmd("/updates D9999")

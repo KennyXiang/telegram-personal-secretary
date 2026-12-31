@@ -16,7 +16,7 @@ from core.brain import Brain
 from core.capabilities import Handbook
 from core.context import Context
 from core.events import Events
-from core.llm import LLM
+from core.llm import DEFAULT_BASE_URL, LLM
 from core.notify import Notifier
 from core.scheduler import Scheduler
 from core.store import Store
@@ -75,10 +75,12 @@ class App:
         self.data_dir = Path(os.environ.get("SECRETARY_DATA_DIR", app_cfg.get("data_dir", ROOT / "data")))
         self.store = Store(self.data_dir / "secretary.db")
         llm_cfg = cfg.get("llm", {})
-        self.llm = LLM(self.store, os.environ.get("DEEPSEEK_API_KEY", ""),
-                       base_url=llm_cfg.get("base_url", "https://api.deepseek.com"),
-                       model=llm_cfg.get("model", "deepseek-flash"),
-                       daily_token_limit=int(llm_cfg.get("daily_token_limit", 1_000_000)))
+        self.llm = LLM(self.store, os.environ.get("LLM_API_KEY", ""),
+                       base_url=llm_cfg.get("base_url") or DEFAULT_BASE_URL,
+                       model=llm_cfg.get("model", ""),
+                       daily_token_limit=int(llm_cfg.get("daily_token_limit", 1_000_000)),
+                       vision=bool(llm_cfg.get("vision", False)), extra_body=llm_cfg.get("extra_body"),
+                       asr={**cfg.get("asr", {}), "api_key": os.environ.get("ASR_API_KEY", "")})
         n = cfg.get("notify", {})
         self.notify = Notifier("console" if dry_run else n.get("primary", "telegram"),
                                [] if dry_run else n.get("urgent", []))
@@ -149,12 +151,6 @@ class App:
         for old in sorted(d.glob("secretary-*.db"))[:-BACKUPS_KEPT]:
             old.unlink()
 
-    def link_context(self) -> str:
-        links = self.cfg.get("channels", {}).get("telegram", {}).get("links", {})
-        if not links or not settings.enabled(self.store, "shortcuts"):
-            return ""
-        return "## 可用入口\n需要用户去这些页面操作时，原样写出入口名，客户端会加链接：" + "、".join(links)
-
     async def cmd_help(self, _: str) -> str:
         """/command（或 /help）— 显示所有命令和用法"""
         lines = ["直接用自然语言跟我说就行，比如「明天下午三点提醒我开会」「记住我习惯早起」「帮我跟进退款」。",
@@ -175,7 +171,7 @@ class App:
         jobs = self.store.all("SELECT name,last_run,last_ok,last_error FROM jobs_state ORDER BY name")
         lines = [f"运行 {up // 86400}天{up % 86400 // 3600}小时{up % 3600 // 60}分",
                  f"内存 {rss_mib():.1f} MiB",
-                 f"今日 token {self.llm.used_today()} / {self.llm.daily_token_limit}（模型 {self.llm.model}）",
+                 f"今日 token {self.llm.used_today()} / {self.llm.daily_token_limit}（模型 {self.llm.model or '未配置'}）",
                  f"技能 {', '.join(s.name for s in self.skills)}",
                  f"渠道 {', '.join(c.name for c in self.channels)}"]
         for j in jobs:
@@ -212,7 +208,7 @@ class App:
                 log.error("admin UI disabled: cannot bind port %s: %s", self.admin.port, e)
                 self.admin = None
         self.brain = Brain(self.store, self.llm, self.tools, {k: h for k, (_s, h) in self.commands.items()},
-                           [s.context for s in self.skills] + [self.link_context, self.handbook.context])
+                           [s.context for s in self.skills] + [self.handbook.context])
         log.info("secretary started: skills=%s channels=%s", [s.name for s in self.skills],
                  [c.name for c in self.channels])
 

@@ -16,7 +16,7 @@ def free_port():
 def test_admin(tmp_path, monkeypatch):
     monkeypatch.setenv("SECRETARY_DATA_DIR", str(tmp_path))
     port = free_port()
-    cfg = {"admin": {"enabled": True, "port": port}, "skills": {"enabled": ["todo", "obsidian", "memory", "fitness", "briefing", "chat"]}}
+    cfg = {"admin": {"enabled": True, "port": port}, "skills": {"enabled": ["todo", "obsidian", "memory", "briefing", "chat"]}}
 
     async def main():
         app = App(cfg, dry_run=True)

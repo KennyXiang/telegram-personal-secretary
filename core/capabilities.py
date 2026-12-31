@@ -1,5 +1,4 @@
 """A bundled handbook filtered by live configuration, without remote checks."""
-import os
 from pathlib import Path
 
 from core import settings, timeutil
@@ -12,9 +11,8 @@ VERSION = RELEASES[0].split(" · ")[0]
 GUIDES = [line[2:].split(" | ") for line in SECTIONS["当前能力"].splitlines() if line.startswith("- ")]
 NOTES = dict(line[2:].split(" | ",1) for line in SECTIONS["使用条件"].splitlines() if line.startswith("- "))
 REQUIRES = {"quiet":"briefing", "focus":"briefing", "recall":"memory", "care":"chat",
-            "photos":"telegram", "reactions":"telegram", "style":"telegram", "shortcuts":"telegram",
-            "buttons":"telegram", "life":"life", "deadlines":"briefing", "games":"life",
-            "links":"life", "voice":"telegram"}
+            "photos":"telegram", "reactions":"telegram", "style":"telegram",
+            "buttons":"telegram", "life":"life", "deadlines":"briefing", "voice":"telegram"}
 
 
 class Handbook:
@@ -49,12 +47,10 @@ class Handbook:
                     disabled.append("主动聊天暂停中")
                     continue
             available.append(label if compact else "• " + label + "：" + detail)
-        model = a.llm.model
+        model = a.llm.model or "模型未配置"
         ready = a.llm.configured and a.llm.used_today() < a.llm.daily_token_limit
         if not ready:
             disabled.append("模型未配置或今日额度用尽，仍可使用本地命令")
-        web = s.kv_get("life.web", {})
-        quota = web.get("n",0) if web.get("day")==str(now.date()) else 0
         off = {r["key"].removeprefix("settings.assistant.") for r in s.all(
             "SELECT key FROM kv WHERE key GLOB 'settings.assistant.*' AND value='false'")}
         on, tips = [], []
@@ -64,12 +60,10 @@ class Handbook:
             reason = ""
             if key in off or (not settings.DEFAULTS["assistant."+key] and not settings.enabled(s,key)):
                 reason = "已关闭"
-            elif key == "voice" and not os.getenv("SECRETARY_ASR_KEY"):
+            elif key == "voice" and not a.llm.voice_ready:
                 reason = "缺少服务配置"
-            elif key in ("links","games","photos") and (not ready or model!="deepseek-flash"):
+            elif key == "photos" and (not ready or not a.llm.vision):
                 reason = "当前模型不可用"
-            elif key in ("games","links") and quota>=6:
-                reason = "今日次数用尽"
             if reason:
                 disabled.append(label+reason)
             else:

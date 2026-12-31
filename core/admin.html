@@ -53,7 +53,7 @@ label.s{display:block;font-weight:600;margin-top:12px}label.s:first-child{margin
 <main id="view"></main>
 <div id="toast"></div>
 <script>
-const TABS = {overview:"概览", decisions:"通知记录", todos:"待办", reminders:"提醒", memory:"记忆", tracks:"跟进", fitness:"健身", mail:"邮件", persona:"人格", summaries:"对话摘要", settings:"设置"};
+const TABS = {overview:"概览", decisions:"通知记录", todos:"待办", reminders:"提醒", memory:"记忆", tracks:"跟进", mail:"邮件", persona:"人格", summaries:"对话摘要", settings:"设置"};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1800); };
@@ -270,37 +270,6 @@ const VIEWS = {
         await tool("update_track", {id, keywords: k.split(/[,，]/).map(s => s.trim()).filter(Boolean)}); toast("已保存"); }
       render();
     };
-  },
-
-  async fitness() {
-    const [plan, h] = await Promise.all([tool("get_plan"), tool("fitness_history", {days: 60})]);
-    const ST = {done: "✅ 完成", partial: "🟡 部分", skipped: "⏭ 跳过"};
-    const wk = h.weekly_avg, lo = Math.min(...wk.map(w => w.avg)) - 1, hi = Math.max(...wk.map(w => w.avg)) + 1;
-    $("#view").innerHTML = `
-    <div class="card"><h2>记录</h2><div class="form">
-      <select id="f_st"><option value="done">完成</option><option value="partial">部分完成</option><option value="skipped">跳过</option></select>
-      <input type="date" id="f_day"><input type="text" id="f_note" placeholder="备注（可选）">
-      <button class="b p" id="f_log">记训练</button></div>
-      <div class="form" style="margin-top:8px"><input id="f_w" placeholder="体重 kg" style="width:100px"><input id="f_waist" placeholder="腰围 cm" style="width:100px">
-      <button class="b" id="f_body">记身体数据</button><span class="muted">日期默认今天</span></div></div>
-    <div class="card"><h2>每周平均体重</h2>
-      ${wk.length ? `<div class="bars">${wk.map(w => `<div style="height:${(w.avg - lo) / (hi - lo) * 100}%" data-t="${w.week_of.slice(5)} 起：${w.avg} kg（${w.n} 次）"></div>`).join("")}</div>
-      <p class="muted" style="font-size:12px;margin:6px 0 0">${wk.map(w => w.avg).join(" → ")} kg</p>` : '<p class="empty">还没有体重记录</p>'}</div>
-    <div class="card"><h2>训练计划（今天${esc(plan.today)}）</h2>
-      ${plan.week.map((d, i) => `<div class="row"><div class="main"><div><b>${d.weekday}</b>
-        <input data-n="${i + 1}" value="${esc(d.name === "休息" ? "" : d.name)}" placeholder="休息（留空）" style="width:140px;margin-left:8px"></div>
-        <textarea data-e="${i + 1}" style="min-height:${d.exercises ? 90 : 40}px;margin-top:6px" placeholder="每行一个动作，如：腿举 3×8–12">${esc(d.exercises)}</textarea></div>
-        <div class="acts"><button class="b" data-save="${i + 1}">保存</button></div></div>`).join("")}</div>
-    <div class="card"><h2>最近训练</h2>${h.workouts.length ? h.workouts.map(w => `<div class="row"><div class="main">
-      <div>${esc(w.day)} · ${esc(w.plan_name || "")} · ${ST[w.status]}</div>${w.note ? `<div class="meta">${esc(w.note)}</div>` : ""}</div></div>`).join("")
-      : '<p class="empty">还没有训练记录</p>'}</div>`;
-    $("#f_log").onclick = async () => { await tool("log_workout", {status: $("#f_st").value, day: $("#f_day").value || undefined,
-      note: $("#f_note").value.trim() || undefined}); toast("已记录"); render(); };
-    $("#f_body").onclick = async () => { const w = parseFloat($("#f_w").value), z = parseFloat($("#f_waist").value);
-      const r = await tool("log_body", {weight: isNaN(w) ? undefined : w, waist: isNaN(z) ? undefined : z, day: $("#f_day").value || undefined});
-      if (r.error) return toast(r.error); toast("已记录"); render(); };
-    $("#view").onclick = async e => { const d = e.target.dataset.save; if (!d) return;
-      await tool("set_plan", {weekday: +d, name: $(`[data-n="${d}"]`).value, exercises: $(`[data-e="${d}"]`).value}); toast("已保存"); render(); };
   },
 
   async mail() {

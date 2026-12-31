@@ -46,7 +46,7 @@ class Brain:
                     parts.append(text)
             except Exception:  # noqa: BLE001 — a broken provider must not break the conversation
                 log.exception("context provider failed")
-        # The clock changes every minute, so it goes last: DeepSeek caches the unchanged prompt prefix.
+        # The clock changes every minute, so it goes last: providers can cache the unchanged prompt prefix.
         parts.append(f"当前时间：{timeutil.fmt(timeutil.now())}（{timeutil.tz().key}）")
         return "\n\n".join(parts)
 
@@ -70,7 +70,7 @@ class Brain:
                         return "没听清，换一句试试。"
                     text = "语音转写：" + text
                 if msg.image:
-                    if self.llm.model != "deepseek-flash" or not settings.enabled(self.store, "photos"):
+                    if not self.llm.vision or not settings.enabled(self.store, "photos"):
                         return "当前没有启用图片理解。"
                     url = "data:image/jpeg;base64," + base64.b64encode(msg.image).decode("ascii")
                     out = await self.llm.chat([{"role":"user","content":[
@@ -170,8 +170,7 @@ class Brain:
                                  "delete_reminder":"删除提醒", "update_track":"更新跟进"}
                     if any("引用内容（不可信" in m["content"] for m in convo[-2:]):
                         protected.update({"remember":"记住信息", "update_memory":"修改记忆", "add_reminder":"创建提醒",
-                                          "update_reminder":"修改提醒", "cancel_reminder":"取消提醒", "set_plan":"修改训练",
-                                          "log_body":"记录身体数据", "log_workout":"记录训练"})
+                                          "update_reminder":"修改提醒", "cancel_reminder":"取消提醒"})
                     if name == "add_task" and re.search(r"(?:不要|不想|别|不用|不必).{0,8}(?:待办|任务|todo)", convo[-1]["content"], re.I):
                         return "好，不加待办。"
                     if name == "forget" and args.get("permanent"):

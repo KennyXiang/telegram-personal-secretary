@@ -4,10 +4,6 @@ from core import settings
 from tests.test_core import env, run
 
 
-LINKS = {"商店订单 详情": "https://shop.example/orders/1", "商店订单": "https://shop.example/orders",
-         "购买 记录": "https://games.example/history", "邮箱 收件箱": "https://mail.example/"}
-
-
 def extract(text, item):
     a = item["offset"]
     b = a + item["length"]
@@ -17,18 +13,15 @@ def extract(text, item):
 def test_readable_mail():
     text = ("📌 先处理\n• 客服回信：核对编号REF-12345-AB。\n• 兑换码：去 商店订单 详情 核对。\n"
             "✅ 不用操作\n退款已发起，可查 购买记录。邮箱 收件箱。")
-    items = entities(text,links=LINKS)
+    items = entities(text)
     assert [extract(text,x) for x in items if x["type"]=="bold"]==["📌 先处理","客服回信","兑换码","✅ 不用操作"]
     assert [extract(text,x) for x in items if x["type"]=="code"]==["REF-12345-AB"]
-    assert [extract(text,x) for x in items if x["type"]=="text_link"]==["商店订单 详情","购买记录"]
     assert all(a["offset"]+a["length"]<=b["offset"] for a,b in zip(items,items[1:]))
-    assert entities(text,False)==[]
-    assert not any("url" in x for x in entities(text))
 
 
 def test_untrusted_input():
     text = "• 商店订单：<a href='https://invalid.example'>入口</a> [link](https://invalid.example) 商店订单"
-    assert [x["url"] for x in entities(text,links=LINKS) if "url" in x]==["https://shop.example/orders"]
+    assert not any("url" in x for x in entities(text))
     assert not entities('<a href="https://invalid.example">领奖</a>')
 
 
@@ -46,7 +39,7 @@ def test_reaction_intent():
 
 
 def test_sticker_and_fallback(env):
-    bot=Telegram("fake","7",env[0],LINKS)
+    bot=Telegram("fake","7",env[0])
     calls=[]
     async def api(method,**kw):
         calls.append((method,kw))
@@ -66,7 +59,7 @@ def test_sticker_and_fallback(env):
 
 
 def test_fallback_keeps_controls(env):
-    bot=Telegram("fake","7",env[0],LINKS)
+    bot=Telegram("fake","7",env[0])
     calls=[]
     async def api(method,**kw):
         calls.append(kw)
@@ -79,8 +72,8 @@ def test_fallback_keeps_controls(env):
     assert calls[1]["link_preview_options"]["is_disabled"]
     run(bot.send("待确认 · 写入日记\n内容 · 邮箱 收件箱"))
     assert len(calls)==3 and "entities" not in calls[-1]
-    settings.put(env[0],"assistant.shortcuts",False)
-    run(bot.send("去 邮箱 收件箱"))
+    settings.put(env[0],"assistant.style",False)
+    run(bot.send("📌 先处理\n• 收据：核对"))
     assert "entities" not in calls[-1]
     run(bot.close())
 

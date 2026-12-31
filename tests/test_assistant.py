@@ -115,7 +115,6 @@ def test_life_and_time(env):
               (timeutil.to_db(timeutil.parse("2099-04-02 12:10")),))
     slot=run(life.suggest_slot("2099-04-02 12:00","2099-04-02 14:00",30))
     assert "12:25" in slot["start"]
-    assert "公开" in run(life.clip("https://example.com/?secret=123"))
 
 
 def test_telegram_controls(env):
@@ -140,12 +139,13 @@ def test_telegram_controls(env):
 def test_photo_never_stored(env):
     s=env[0]
     llm=FakeLLM(s,[{"content":"今天下午开会"}])
+    llm.vision=True
     brain=Brain(s,llm,ToolRegistry(s),{})
     assert "开会" in run(brain.handle(Message("telegram","7","",image=b"fake")))
     assert not s.one("select * from messages")
 
 
-def test_configured_mail_priority(env):
+def test_mail_priority(env):
     s, notify, sink, _=env
     notify.store,notify.batch=s,True
     s.kv_set("mail.gmail",{"last_uid":1,"uidvalidity":7})
@@ -154,13 +154,12 @@ def test_configured_mail_priority(env):
           mk(5,"dept@example.org","Weekly digest: payment due by Friday",bulk=True),
           mk(6,subject="Special offer free shipping",bulk=True)]
     m,llm,_,_=setup_mail(env,[triage((0,"fyi","书店收据 USD 29"),(1,"fyi","包裹派送中"),
-                                     (2,"fyi","普通周报"),(3,"action","账单周五截止"),
-                                     (4,"fyi","包邮推广"))],[rows],{"important_keywords":["dept@example.org"]})
+                                     (2,"action","账单周五截止"),(3,"fyi","包邮推广"))],[rows])
     run(m.check())
     assert len(sink.sent)==3 and len(llm.seen)==1
     assert "29" in sink.sent[0][0] and "派送中" in sink.sent[1][0]
     assert "建议：" in sink.sent[2][0] and "账单" in sink.sent[2][0]
-    assert "普通周报" in run(m.cmd_mail("all")) and "普通周报" not in run(m.cmd_mail(""))
+    assert "Weekly digest" in run(m.cmd_mail("all")) and "Weekly digest" not in run(m.cmd_mail(""))
     assert "包邮推广" not in run(m.cmd_mail(""))
     assert not s.one("select 1 from approvals where payload like '%mail_task%' and payload like '%\"id\": 1%'")
     assert not s.one("select 1 from todos")

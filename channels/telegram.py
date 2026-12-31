@@ -27,11 +27,11 @@ class Telegram(Channel):
     name = "telegram"
     bidirectional = True
 
-    def __init__(self, token: str, owner_id: str, store: Store, links: dict[str, str] | None = None):
+    def __init__(self, token: str, owner_id: str, store: Store):
         self.token = token
-        self.links = links or {}
         self.owner_id = owner_id
         self.store = store
+        self.voice_ready = bool(os.environ.get("ASR_API_KEY"))
         self.http = httpx.AsyncClient(base_url=f"https://api.telegram.org/bot{token}",
                                       timeout=POLL_TIMEOUT + 15)
 
@@ -137,7 +137,7 @@ class Telegram(Channel):
             if not msg.image:
                 return await self.send("图片太大或下载失败，请发小一点的照片。")
         elif m.get("voice"):
-            if not settings.enabled(self.store, "voice") or not os.getenv("SECRETARY_ASR_KEY"):
+            if not settings.enabled(self.store, "voice") or not self.voice_ready:
                 return await self.send("没接通语音转写，请先发文字。")
             if m["voice"].get("duration", 61) > 60:
                 return await self.send("语音请控制在一分钟内。")
@@ -176,13 +176,11 @@ class Telegram(Channel):
             log.warning("TELEGRAM_OWNER_ID not set; dropping message")
             return
         pieces = list(chunks(text, MAX_LEN))
-        used = set()
         preview = text.startswith("待确认")
         style = settings.enabled(self.store, "style") and not preview
-        links = self.links if settings.enabled(self.store, "shortcuts") and not preview else None
         for i, piece in enumerate(pieces):
             opts = {"chat_id": self.owner_id, "text": piece, "link_preview_options": {"is_disabled":True}}
-            rich = entities(piece, style, links, used)
+            rich = entities(piece) if style else []
             if buttons and i == len(pieces)-1 and settings.enabled(self.store, "buttons"):
                 keys = [{"text": label, "callback_data": "act:" + token} for label, token in buttons]
                 opts["reply_markup"] = {"inline_keyboard": [keys[j:j+2] for j in range(0, len(keys), 2)]}
@@ -202,4 +200,4 @@ class Telegram(Channel):
 
 def create(cfg: dict, store: Store) -> Telegram | None:
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
-    return Telegram(token, os.environ.get("TELEGRAM_OWNER_ID", "").strip(), store, cfg.get("links")) if token else None
+    return Telegram(token, os.environ.get("TELEGRAM_OWNER_ID", "").strip(), store) if token else None

@@ -68,7 +68,6 @@ class MailSkill(Skill):
         await super().setup(ctx)
         self.accounts = _accounts(ctx.config)
         self._vip = ctx.config.get("vip_senders", [])
-        self.signals = (*SIGNALS, *(k.lower() for k in ctx.config.get("important_keywords", []) if k.strip()))
         self.keywords = [k.lower() for k in ctx.config.get("urgent_keywords", DEFAULT_KEYWORDS)]
         self._push_action = ctx.config.get("push_action", True)
         self._push_fyi = ctx.config.get("push_fyi", True)
@@ -99,7 +98,7 @@ class MailSkill(Skill):
             return "llm-vip"
         if TRANSACTION.search(m.subject + " " + m.snippet[:1200]) or EXCEPTION.search(hay):
             return "llm"
-        if any(k in hay for k in self.keywords) or any(k in f"{m.from_addr.lower()} {hay}" for k in self.signals):
+        if any(k in hay for k in (*self.keywords, *SIGNALS)):
             return "llm"
         if not m.bulk:
             return "llm"
@@ -128,7 +127,7 @@ class MailSkill(Skill):
                 if not 0 <= idx < len(mails):
                     continue
                 summary = str(it.get("summary") or "").strip()
-                cat, important = priority(mails[idx], cat, it.get("important") is True, self.signals, idx in vip, summary)
+                cat, important = priority(mails[idx], cat, it.get("important") is True, SIGNALS, idx in vip, summary)
                 if summary or cat == "ignore":
                     result[idx] = (cat, summary[:400], important, advice(cat, summary, it.get("proposal")))
         except (ValueError, KeyError, TypeError):

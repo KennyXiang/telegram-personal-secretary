@@ -12,13 +12,9 @@ from skills.obsidian import vault
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 LIST_MAX = 40
-_configured_dir: str | None = None  # [skills.obsidian] vault_dir
 
 
 def vault_dir() -> Path:
-    """The one vault every skill uses: config, then SECRETARY_VAULT_DIR, then the data directory."""
-    if _configured_dir:
-        return Path(_configured_dir)
     if os.environ.get("SECRETARY_VAULT_DIR"):
         return Path(os.environ["SECRETARY_VAULT_DIR"])
     return Path(os.environ.get("SECRETARY_DATA_DIR", ROOT / "data")) / "obsidian" / "vault"
@@ -34,9 +30,6 @@ class ObsidianSkill(Skill):
 
     async def setup(self, ctx) -> None:
         await super().setup(ctx)
-        global _configured_dir
-        _configured_dir = ctx.config.get("vault_dir") or None
-        vault.configure(ctx.config)
         self.vault = vault_dir()
         self.vault.mkdir(parents=True, exist_ok=True)
 
@@ -70,7 +63,7 @@ class ObsidianSkill(Skill):
         except vault.OpError as e:
             return {"error": str(e)}
         return {"added": {k: op[k] for k in ("text", "due", "scheduled") if op.get(k)},
-                "where": f"{vault.layout.daily_dir}/{op['date']}.md", "sync": self.sync_note()}
+                "where": f"{vault.DAILY}/{op['date']}.md", "sync": self.sync_note()}
 
     async def list_tasks(self, scope: str = "open", days: int = 7, query: str | None = None) -> dict:
         today = timeutil.now().date()
@@ -115,7 +108,7 @@ class ObsidianSkill(Skill):
             self._apply({"op": "append_diary", "date": d, "text": text.strip()})
         except vault.OpError as e:
             return {"error": str(e)}
-        return {"written": f"{vault.layout.daily_dir}/{d}.md（自动标注{vault.MARK}）", "sync": self.sync_note()}
+        return {"written": f"{vault.DAILY}/{d}.md（自动标注{vault.MARK}）", "sync": self.sync_note()}
 
     async def diary_style(self) -> dict:
         return {"samples": vault.diary_samples(self.vault),
@@ -124,7 +117,7 @@ class ObsidianSkill(Skill):
 
     async def read_daily(self, day: str | None = None) -> dict:
         d = _day(day) or timeutil.now().date().isoformat()
-        p = self.vault / vault.layout.daily_dir / f"{d}.md"
+        p = self.vault / vault.DAILY / f"{d}.md"
         return {"date": d, "exists": p.exists(), "content": p.read_text(encoding="utf-8")[:6000] if p.exists() else "",
                 "sync": self.sync_note()}
 
