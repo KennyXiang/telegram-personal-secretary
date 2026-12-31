@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telegram Personal Secretary · 管理</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1d2330;--muted:#6b7385;--line:#e3e6ec;--accent:#3a6ea5;--accent-soft:#e8f0f9;--ok:#2f8f5b;--bad:#c0392b;--warn:#b7791f}
+@media (prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1c2027;--fg:#e6e9ef;--muted:#9099a8;--line:#2c323c;--accent:#7fb0e6;--accent-soft:#22303f;--ok:#5cc28a;--bad:#ef6b5e;--warn:#e0b04f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:2;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:600;letter-spacing:.5px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:0;padding:6px 12px;border-radius:8px;color:var(--muted);cursor:pointer;font:inherit}
+nav button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+main{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.stat .v{font-size:22px;font-weight:600}.stat .k{color:var(--muted);font-size:12px}
+.row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .main{flex:1;min-width:0}.row .meta{color:var(--muted);font-size:12px}
+.row .acts{display:flex;gap:6px;flex-shrink:0}
+input,textarea,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 9px;max-width:100%}
+textarea{width:100%;min-height:80px;resize:vertical}
+button.b{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:5px 11px;cursor:pointer}
+button.b:hover{border-color:var(--accent)}
+button.p{background:var(--accent);border-color:var(--accent);color:#fff}
+button.d{color:var(--bad)}
+.form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.form input[type=text]{flex:1;min-width:180px}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:var(--accent-soft);color:var(--accent);margin-right:4px}
+.tag.bad{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+.tag.warn{background:transparent;color:var(--warn);border:1px solid var(--warn)}
+.bars{display:flex;align-items:flex-end;gap:3px;height:110px;margin-top:8px}
+.bars div{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px;position:relative}
+.bars div:hover::after{content:attr(data-t);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);font-size:11px;padding:2px 6px;border-radius:4px;white-space:nowrap}
+.muted{color:var(--muted)}
+.empty{color:var(--muted);padding:8px 0}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:8px;opacity:0;transition:.2s;pointer-events:none}
+#toast.show{opacity:1}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:6px 4px;border-top:1px solid var(--line)}th{color:var(--muted);font-weight:500}
+.notes{margin:6px 0 0;padding-left:16px;color:var(--muted);font-size:12px}
+label.s{display:block;font-weight:600;margin-top:12px}label.s:first-child{margin-top:0}
+.help{color:var(--muted);font-size:12px;margin:2px 0 6px}
+@media (max-width:600px){.row{flex-wrap:wrap}.row .acts{width:100%}}
+</style>
+</head>
+<body>
+<header><h1>Telegram Personal Secretary · 管理</h1><nav id="nav"></nav></header>
+<main id="view"></main>
+<div id="toast"></div>
+<script>
+const TABS = {overview:"概览", decisions:"通知记录", todos:"待办", reminders:"提醒", memory:"记忆", tracks:"跟进", fitness:"健身", mail:"邮件", persona:"人格", summaries:"对话摘要", settings:"设置"};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1800); };
+
+async function api(path, opts = {}) {
+  const r = await fetch("/api/" + path, {method: opts.method || "GET",
+    headers: {"Content-Type": "application/json", "X-Secretary": "1"},
+    body: opts.body ? JSON.stringify(opts.body) : undefined});
+  const j = await r.json();
+  if (!r.ok || (j && j.error)) { toast("出错：" + (j.error || r.status)); throw new Error(j.error); }
+  return j;
+}
+const tool = (name, args = {}) => api("tool/" + name, {method: "POST", body: args});
+const local = s => (s || "").replace(/ 周.$/, "");                // "2026-11-20 23:59 周五" → input value
+const dtVal = s => local(s).replace(" ", "T");
+const fromDt = v => v ? v.replace("T", " ") : undefined;
+
+let tab = location.hash.slice(1) || "overview";
+function nav() {
+  $("#nav").innerHTML = Object.entries(TABS).map(([k, v]) => `<button class="${k === tab ? "on" : ""}" data-t="${k}">${v}</button>`).join("");
+  $("#nav").onclick = e => { if (e.target.dataset.t) location.hash = e.target.dataset.t; };
+}
+window.onhashchange = () => { tab = location.hash.slice(1) || "overview"; if (!VIEWS[tab]) tab = "overview"; render(); };
+async function render() { nav(); $("#view").innerHTML = '<p class="muted">加载中…</p>'; try { await VIEWS[tab](); } catch (e) { $("#view").innerHTML = `<p class="muted">加载失败：${esc(e.message)}</p>`; } }
+
+const VIEWS = {
+  async decisions() {
+    const rows = await api("decisions");
+    $("#view").innerHTML = '<div class="card"><h2>通知记录 · UTC</h2>' +
+      rows.map(r => '<div class="row"><span class="meta">'+esc(r.at)+' · '+esc(r.kind)+'</span><span>'+esc(r.reason)+'</span></div>').join("") + "</div>";
+  },
+  async overview() {
+    const o = await api("overview");
+    const up = o.uptime_s, days = [...o.usage].reverse();
+    const max = Math.max(1, ...days.map(d => d.prompt_tokens + d.completion_tokens));
+    $("#view").innerHTML = `
+    <div class="card"><div class="grid">
+      <div class="stat"><div class="v">${(o.token_today/1000).toFixed(1)}k</div><div class="k">今日 token / 上限 ${(o.token_limit/1000).toFixed(0)}k</div></div>
+      <div class="stat"><div class="v">${o.usage[0] && o.usage[0].prompt_tokens ? Math.round(o.usage[0].cache_hit_tokens / o.usage[0].prompt_tokens * 100) : 0}%</div><div class="k">今日输入命中缓存（越高越省）</div></div>
+      <div class="stat"><div class="v">${o.rss_mib} MiB</div><div class="k">内存（上限 160）</div></div>
+      <div class="stat"><div class="v">${Math.floor(up/86400)}天${Math.floor(up%86400/3600)}时</div><div class="k">运行时长</div></div>
+      <div class="stat"><div class="v" style="font-size:15px">${esc(o.model)}</div><div class="k">模型</div></div>
+    </div></div>
+    <div class="card"><h2>近 30 天 token 用量</h2>
+      ${days.length ? `<div class="bars">${days.map(d => { const t = d.prompt_tokens + d.completion_tokens;
+        return `<div style="height:${t / max * 100}%" data-t="${d.day.slice(5)}：${(t/1000).toFixed(1)}k（${d.calls} 次）"></div>`; }).join("")}</div>
+        <p class="muted" style="font-size:12px;margin:6px 0 0">${days[0].day} → ${days.at(-1).day}，鼠标悬停看每天详情</p>` : '<p class="empty">暂无数据</p>'}
+    </div>
+    <div class="card"><h2>定时任务</h2><table><tr><th>任务</th><th>时间</th><th>下次</th><th>上次</th></tr>
+      ${o.jobs.map(j => `<tr><td>${esc(j.name)}</td><td><code>${esc(j.cron)}</code></td><td>${esc(j.next)}</td>
+        <td>${j.last_run ? `${j.ok ? "✅" : "❌"} ${esc(j.last_run)}${j.error ? `<div class="meta">${esc(j.error)}</div>` : ""}` : '<span class="muted">未运行</span>'}</td></tr>`).join("")}
+    </table></div>
+    <div class="card"><h2>已启用</h2><p>功能：${o.skills.map(s => `<span class="tag">${esc(s)}</span>`).join("")}</p>
+      <p>渠道：${o.channels.map(s => `<span class="tag">${esc(s)}</span>`).join("")}</p><p class="muted" style="font-size:12px">服务器时间 ${esc(o.now)}</p></div>`;
+  },
+
+  async todos() {
+    const scope = window._taskScope || "open";
+    const [r, st] = await Promise.all([tool("list_tasks", {scope}), tool("obsidian_status")]);
+    const S = {open:"未完成", upcoming:"7 天内", done:"最近完成"};
+    $("#view").innerHTML = `
+    <div class="card"><h2>Obsidian 同步</h2><p>${esc(st.sync)}</p>
+      <p class="muted" style="font-size:12px">库里 ${st.notes} 篇笔记。待办和日记的原文都在 Obsidian；这里只能新增和勾选，改动请在 Obsidian 里做。</p>
+      ${st.conflicts.length ? `<div class="meta">冲突文件：${st.conflicts.map(esc).join("；")}</div>` : ""}</div>
+    <div class="card"><h2>新增待办</h2><div class="form">
+      <input type="text" id="t_text" placeholder="要做的事">
+      <label class="muted">计划 ⏳ <input type="date" id="t_sched"></label>
+      <label class="muted">截止 📅 <input type="date" id="t_due"></label>
+      <button class="b p" id="t_add">写入今天的日记</button></div></div>
+    <div class="card"><h2>${S[scope]}（${r.count}）
+      <select id="t_scope" style="float:right">${Object.keys(S).map(s => `<option value="${s}" ${s===scope?"selected":""}>${S[s]}</option>`).join("")}</select></h2>
+      ${r.tasks.length ? r.tasks.map(t => `<div class="row"><div class="main">
+        <div>${esc(t.text)} ${t.overdue ? '<span class="tag bad">逾期</span>' : ""}</div>
+        <div class="meta">${t.scheduled ? "⏳ " + esc(t.scheduled) + "　" : ""}${t.due ? "📅 " + esc(t.due) + "　" : ""}${esc(t.path)}　#${esc(t.id)}</div>
+        </div><div class="acts">
+        ${t.status === "open" ? `<button class="b" data-a="done" data-id="${esc(t.id)}">勾选完成</button>` : ""}</div></div>`).join("") : '<p class="empty">没有待办</p>'}
+    </div>`;
+    $("#t_scope").onchange = e => { window._taskScope = e.target.value; render(); };
+    $("#t_add").onclick = async () => {
+      const text = $("#t_text").value.trim(); if (!text) return toast("请填写内容");
+      await tool("add_task", {text, due: $("#t_due").value || undefined, scheduled: $("#t_sched").value || undefined});
+      toast("已写入 Obsidian"); render();
+    };
+    $("#view").onclick = async e => {
+      if (e.target.dataset.a !== "done") return;
+      await tool("complete_task", {ids: [e.target.dataset.id]}); toast("已勾选"); render();
+    };
+  },
+
+  async reminders() {
+    const status = window._remStatus || "open";
+    const r = await tool("list_reminders", {status});
+    const S = {open:"待响", done:"已响/已取消", all:"全部"};
+    $("#view").innerHTML = `
+    <div class="card"><h2>新增提醒</h2><div class="form">
+      <input type="text" id="r_title" placeholder="提醒内容">
+      <label class="muted">时间 <input type="datetime-local" id="r_at"></label>
+      <input id="r_cron" placeholder="周期 cron（可选）" style="width:150px">
+      <button class="b p" id="r_add">添加</button></div>
+      <p class="muted" style="font-size:12px">提醒只是到点推送的闹钟；要做的事本身记在 Obsidian 待办里。</p></div>
+    <div class="card"><h2>${S[status]}（${r.count}）
+      <select id="r_status" style="float:right">${Object.keys(S).map(s => `<option value="${s}" ${s===status?"selected":""}>${S[s]}</option>`).join("")}</select></h2>
+      ${r.reminders.length ? r.reminders.map(t => `<div class="row"><div class="main">
+        <div>#${t.id} ${esc(t.title)}</div>
+        <div class="meta">${t.remind_at ? "⏰ " + esc(t.remind_at) + "　" : ""}${t.repeat_cron ? "周期 " + esc(t.repeat_cron) + "　" : ""}${t.note ? esc(t.note) : ""}</div>
+        </div><div class="acts">
+        ${t.status === "open" ? `<button class="b" data-a="cancel" data-id="${t.id}">取消</button><button class="b" data-a="edit" data-id="${t.id}">编辑</button>` : ""}
+        <button class="b d" data-a="del" data-id="${t.id}">删除</button></div></div>`).join("") : '<p class="empty">没有提醒</p>'}
+    </div>`;
+    $("#r_status").onchange = e => { window._remStatus = e.target.value; render(); };
+    $("#r_add").onclick = async () => {
+      const title = $("#r_title").value.trim(); if (!title) return toast("请填写内容");
+      const x = await tool("add_reminder", {title, remind_at: fromDt($("#r_at").value), repeat_cron: $("#r_cron").value.trim() || undefined});
+      if (x.error) return toast(x.error); toast("已添加"); render();
+    };
+    $("#view").onclick = async e => {
+      const a = e.target.dataset.a, id = +e.target.dataset.id; if (!a) return;
+      const t = r.reminders.find(x => x.id === id);
+      if (a === "cancel") { await tool("cancel_reminder", {ids: [id]}); toast("已取消"); }
+      if (a === "del") { if (!confirm(`删除「${t.title}」？`)) return; await tool("delete_reminder", {ids: [id], confirm: true}); toast("已删除"); }
+      if (a === "edit") {
+        const title = prompt("内容", t.title); if (title === null) return;
+        const at = prompt("提醒时间 YYYY-MM-DD HH:MM（留空=不改）", local(t.remind_at)); if (at === null) return;
+        const x = await tool("update_reminder", {id, title, remind_at: at.trim() || undefined});
+        if (x.error) return toast(x.error); toast("已保存");
+      }
+      render();
+    };
+  },
+
+  async memory() {
+    const q = window._memQ || "", arch = !!window._memArch;
+    const [r, all] = await Promise.all([tool("recall", {query: q, limit: 500, archived: arch}), tool("recall", {limit: 500})]);
+    const CATS = {profile:"个人", preference:"偏好", study:"学习", health:"健康", people:"人际", project:"项目", interest:"兴趣", temporary:"短期（默认7天）", feedback:"相处偏好", other:"其他"};
+    const pinnedChars = all.memories.filter(m => m.pinned).reduce((n, m) => n + m.content.length, 0);
+    $("#view").innerHTML = `
+    <div class="card"><h2>新增记忆</h2><div class="form">
+      <input type="text" id="m_c" placeholder="一句完整的事实，如：不吃香菜">
+      <select id="m_cat">${Object.entries(CATS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+      <label class="muted"><input type="checkbox" id="m_pin"> 📌 每次对话都带上</label>
+      <label class="muted">失效日期 <input type="date" id="m_exp"></label>
+      <button class="b p" id="m_add">添加</button></div>
+      <p class="help">📌 的记忆每次对话都会发给模型（当前约 ${pinnedChars} 字，上限 2500），其余需要时才查。
+      冻结会保留记忆并阻止改写和过期，仍可检索。短期记忆默认七天归档。<br>有时效的事（如某次考试）填失效日期，到期自动归档。每周日助手会合并重复、归档过时的记忆；归档的 30 天内可恢复。</p></div>
+    <div class="card"><h2>${arch ? "已归档" : "记忆"}（${r.count}）
+      <span style="float:right;font-weight:400"><label class="muted"><input type="checkbox" id="m_arch" ${arch ? "checked" : ""}> 看已归档</label>
+      <input id="m_q" placeholder="搜索" value="${esc(q)}" style="width:140px"></span></h2>
+      ${r.memories.length ? r.memories.map(m => `<div class="row"><div class="main">
+        <div>${m.pinned ? "📌 " : ""}${esc(m.content)}</div><div class="meta">#${m.id} · ${CATS[m.category] || m.category}
+        ${m.expires ? ` · ⏳ ${esc(m.expires)} 失效` : ""}${arch ? ` · ${esc(m.archive_reason || "")}（${esc((m.archived_at || "").slice(0, 10))}）` : ""}</div></div>
+        <div class="acts"><button class="b" data-a="freeze" data-id="${m.id}">${m.frozen ? "解冻" : "冻结"}</button>${arch ? `<button class="b" data-a="restore" data-id="${m.id}">恢复</button>
+          <button class="b d" data-a="purge" data-id="${m.id}">彻底删除</button>`
+        : `<button class="b" data-a="pin" data-id="${m.id}">${m.pinned ? "取消📌" : "📌"}</button>
+          <button class="b" data-a="edit" data-id="${m.id}">编辑</button><button class="b d" data-a="del" data-id="${m.id}">归档</button>`}</div></div>`).join("")
+        : '<p class="empty">没有记忆</p>'}</div>`;
+    $("#m_q").onchange = e => { window._memQ = e.target.value; render(); };
+    $("#m_arch").onchange = e => { window._memArch = e.target.checked; render(); };
+    $("#m_add").onclick = async () => {
+      const content = $("#m_c").value.trim(); if (!content) return toast("请填写内容");
+      const x = await tool("remember", {content, category: $("#m_cat").value, pinned: $("#m_pin").checked, expires: $("#m_exp").value || undefined});
+      toast(x.similar ? "已记住（有相似的旧记忆，看看要不要合并）" : "已记住"); render();
+    };
+    $("#view").onclick = async e => {
+      const a = e.target.dataset.a, id = +e.target.dataset.id; if (!a) return;
+      const m = r.memories.find(x => x.id === id);
+      if (a === "freeze") { await api("freeze", {method:"POST",body:{id,value:!m.frozen}}); render(); return; }
+      if (a === "pin") await tool("update_memory", {id, pinned: !m.pinned});
+      if (a === "del") { await tool("forget", {ids: [id], confirm: true}); toast("已归档，30 天内可恢复"); }
+      if (a === "restore") { await tool("update_memory", {id, restore: true}); toast("已恢复"); }
+      if (a === "purge") { if (!confirm(`彻底删除，无法恢复？\n${m.content}`)) return; await tool("forget", {ids: [id], confirm: true, permanent: true}); toast("已删除"); }
+      if (a === "edit") {
+        const c = prompt("修改记忆", m.content); if (c === null) return;
+        const exp = prompt("失效日期 YYYY-MM-DD（留空=不改，写 - 清除）", m.expires || ""); if (exp === null) return;
+        await tool("update_memory", {id, content: c && c !== m.content ? c : undefined,
+          expires: exp.trim() && exp.trim() !== "-" ? exp.trim() : undefined, clear_expires: exp.trim() === "-"}); toast("已保存");
+      }
+      render();
+    };
+  },
+
+  async tracks() {
+    const r = await tool("list_tracks", {include_closed: !!window._trkAll});
+    const ST = {open:"进行中", waiting:"等待中", closed:"已结束"};
+    $("#view").innerHTML = `
+    <div class="card"><h2>新增跟进事项</h2><div class="form">
+      <input type="text" id="k_title" placeholder="要跟进的事，如：商店 申诉">
+      <select id="k_kind"><option>一般</option><option>订阅</option><option>退款</option><option>物流</option><option>生日</option><option>纪念日</option><option>证件</option><option>申请</option></select>
+      <label class="muted">重要日期 <input type="date" id="k_due"></label>
+      <input id="k_kw" placeholder="邮件关键词，逗号分隔" style="width:200px">
+      <select id="k_st"><option value="open">进行中</option><option value="waiting">等待中</option></select>
+      <label class="muted">下次查看 <input type="date" id="k_next"></label>
+      <button class="b p" id="k_add">添加</button></div>
+      <p class="help">新邮件的发件人、主题或摘要包含关键词时，会自动记进这件事的进展，并在推送里标出来。</p></div>
+    <div class="card"><h2>跟进事项（${r.count}）<label class="muted" style="float:right;font-weight:400"><input type="checkbox" id="k_all" ${window._trkAll ? "checked" : ""}> 显示已结束</label></h2>
+      ${r.tracks.length ? r.tracks.map(t => `<div class="row"><div class="main">
+        <div>[${t.id}] ${esc(t.title)} <span class="tag ${t.status === "waiting" ? "warn" : ""}">${ST[t.status]}</span></div>
+        <div class="meta">${esc(t.kind)} ${esc(t.deadline)} · 已复查 ${t.reviews || 0} 次 · ${t.next_check ? "下次查看 " + esc(t.next_check) + "　" : ""}关键词：${t.keywords.map(esc).join("、") || "无"}</div>
+        <ul class="notes">${t.notes.map(n => `<li>${esc(n.at.slice(5, 16))} ${n.source === "mail" ? "📧" : ""} ${esc(n.note)}</li>`).join("")}</ul></div>
+        <div class="acts"><button class="b" data-a="note" data-id="${t.id}">记进展</button>
+        <select data-a="st" data-id="${t.id}">${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${k === t.status ? "selected" : ""}>${v}</option>`).join("")}</select>
+        <button class="b" data-a="kw" data-id="${t.id}">关键词</button></div></div>`).join("") : '<p class="empty">没有跟进事项</p>'}</div>`;
+    $("#k_all").onchange = e => { window._trkAll = e.target.checked; render(); };
+    $("#k_add").onclick = async () => {
+      const title = $("#k_title").value.trim(); if (!title) return toast("请填写标题");
+      await tool("track", {title, kind: $("#k_kind").value, deadline: $("#k_due").value || undefined, status: $("#k_st").value, next_check: $("#k_next").value || undefined,
+        keywords: $("#k_kw").value.split(/[,，]/).map(s => s.trim()).filter(Boolean)}); toast("已添加"); render();
+    };
+    $("#view").onchange = async e => { if (e.target.dataset.a === "st") { await tool("update_track", {id: +e.target.dataset.id, status: e.target.value}); toast("已更新"); render(); } };
+    $("#view").onclick = async e => {
+      const a = e.target.dataset.a, id = +e.target.dataset.id; if (!a || a === "st") return;
+      const t = r.tracks.find(x => x.id === id);
+      if (a === "note") { const n = prompt("这件事的新进展"); if (!n) return; await tool("update_track", {id, note: n}); toast("已记录"); }
+      if (a === "kw") { const k = prompt("邮件关键词，逗号分隔", t.keywords.join(", ")); if (k === null) return;
+        await tool("update_track", {id, keywords: k.split(/[,，]/).map(s => s.trim()).filter(Boolean)}); toast("已保存"); }
+      render();
+    };
+  },
+
+  async fitness() {
+    const [plan, h] = await Promise.all([tool("get_plan"), tool("fitness_history", {days: 60})]);
+    const ST = {done: "✅ 完成", partial: "🟡 部分", skipped: "⏭ 跳过"};
+    const wk = h.weekly_avg, lo = Math.min(...wk.map(w => w.avg)) - 1, hi = Math.max(...wk.map(w => w.avg)) + 1;
+    $("#view").innerHTML = `
+    <div class="card"><h2>记录</h2><div class="form">
+      <select id="f_st"><option value="done">完成</option><option value="partial">部分完成</option><option value="skipped">跳过</option></select>
+      <input type="date" id="f_day"><input type="text" id="f_note" placeholder="备注（可选）">
+      <button class="b p" id="f_log">记训练</button></div>
+      <div class="form" style="margin-top:8px"><input id="f_w" placeholder="体重 kg" style="width:100px"><input id="f_waist" placeholder="腰围 cm" style="width:100px">
+      <button class="b" id="f_body">记身体数据</button><span class="muted">日期默认今天</span></div></div>
+    <div class="card"><h2>每周平均体重</h2>
+      ${wk.length ? `<div class="bars">${wk.map(w => `<div style="height:${(w.avg - lo) / (hi - lo) * 100}%" data-t="${w.week_of.slice(5)} 起：${w.avg} kg（${w.n} 次）"></div>`).join("")}</div>
+      <p class="muted" style="font-size:12px;margin:6px 0 0">${wk.map(w => w.avg).join(" → ")} kg</p>` : '<p class="empty">还没有体重记录</p>'}</div>
+    <div class="card"><h2>训练计划（今天${esc(plan.today)}）</h2>
+      ${plan.week.map((d, i) => `<div class="row"><div class="main"><div><b>${d.weekday}</b>
+        <input data-n="${i + 1}" value="${esc(d.name === "休息" ? "" : d.name)}" placeholder="休息（留空）" style="width:140px;margin-left:8px"></div>
+        <textarea data-e="${i + 1}" style="min-height:${d.exercises ? 90 : 40}px;margin-top:6px" placeholder="每行一个动作，如：腿举 3×8–12">${esc(d.exercises)}</textarea></div>
+        <div class="acts"><button class="b" data-save="${i + 1}">保存</button></div></div>`).join("")}</div>
+    <div class="card"><h2>最近训练</h2>${h.workouts.length ? h.workouts.map(w => `<div class="row"><div class="main">
+      <div>${esc(w.day)} · ${esc(w.plan_name || "")} · ${ST[w.status]}</div>${w.note ? `<div class="meta">${esc(w.note)}</div>` : ""}</div></div>`).join("")
+      : '<p class="empty">还没有训练记录</p>'}</div>`;
+    $("#f_log").onclick = async () => { await tool("log_workout", {status: $("#f_st").value, day: $("#f_day").value || undefined,
+      note: $("#f_note").value.trim() || undefined}); toast("已记录"); render(); };
+    $("#f_body").onclick = async () => { const w = parseFloat($("#f_w").value), z = parseFloat($("#f_waist").value);
+      const r = await tool("log_body", {weight: isNaN(w) ? undefined : w, waist: isNaN(z) ? undefined : z, day: $("#f_day").value || undefined});
+      if (r.error) return toast(r.error); toast("已记录"); render(); };
+    $("#view").onclick = async e => { const d = e.target.dataset.save; if (!d) return;
+      await tool("set_plan", {weekday: +d, name: $(`[data-n="${d}"]`).value, exercises: $(`[data-e="${d}"]`).value}); toast("已保存"); render(); };
+  },
+
+  async mail() {
+    const r = await tool("mail_digest", {hours: 72, include_fyi: true});
+    const L = {urgent:"🔴 紧急", action:"🟡 需处理", fyi:"⚪ 可浏览"};
+    $("#view").innerHTML = `<div class="card"><h2>近 72 小时邮件（营销/订阅已忽略 ${r.ignored_count} 封）
+      <button class="b" id="mail_now" style="float:right">立即检查</button></h2>
+      <p class="help">账户：${r.accounts.map(a => `<span class="tag">${esc(a)}</span>`).join("")}　只保存摘要，不保存正文。</p>
+      ${r.mails.length ? r.mails.map(m => `<div class="row"><div class="main"><div>${L[m.category]} ${esc(m.summary)}</div>
+        <div class="meta">[${esc(m.account)}] ${esc(m.from_addr)} · ${esc(m.subject)} · ${esc(m.sent_at || "")}</div></div></div>`).join("")
+        : '<p class="empty">没有邮件</p>'}</div>`;
+    $("#mail_now").onclick = async () => { toast("检查中…"); await tool("mail_check_now"); toast("完成"); render(); };
+  },
+
+  async persona() {
+    const s = (await api("settings")).find(x => x.key === "persona");
+    $("#view").innerHTML = `<div class="card"><h2>人格与语气</h2><p class="help">${esc(s.help)}</p>
+      <textarea id="p_txt" style="min-height:260px">${esc(s.value)}</textarea>
+      <div class="form" style="margin-top:8px"><button class="b p" id="p_save">保存</button><button class="b" id="p_reset">恢复默认</button>
+      <span class="muted">保存后下一条消息就生效</span></div></div>`;
+    $("#p_save").onclick = async () => { await api("settings", {method: "PUT", body: {persona: $("#p_txt").value}}); toast("已保存"); };
+    $("#p_reset").onclick = async () => { if (!confirm("恢复默认人格？")) return; await api("settings", {method: "PUT", body: {persona: ""}}); toast("已恢复"); render(); };
+  },
+
+  async summaries() {
+    const r = await api("summaries");
+    $("#view").innerHTML = `<div class="card"><h2>每日对话摘要</h2><p class="help">每晚自动生成，最近 3 天的会带进对话。删掉的那天助手就不再记得。</p>
+      ${r.length ? r.map(d => `<div class="row"><div class="main"><div class="meta">${esc(d.day)}</div><div>${esc(d.summary)}</div></div>
+        <div class="acts"><button class="b d" data-day="${esc(d.day)}">删除</button></div></div>`).join("") : '<p class="empty">还没有摘要（每晚生成）</p>'}</div>`;
+    $("#view").onclick = async e => { const d = e.target.dataset.day; if (!d || !confirm(`删除 ${d} 的摘要？`)) return;
+      await api("summaries/" + d, {method: "DELETE"}); toast("已删除"); render(); };
+  },
+
+  async settings() {
+    const list = (await api("settings")).filter(s => s.key !== "persona");
+    const field = s => s.type === "bool" ? `<label><input type="checkbox" data-k="${s.key}" ${s.value ? "checked" : ""}> 开启</label>`
+      : s.type === "list" ? `<textarea data-k="${s.key}" style="min-height:60px">${esc((s.value || []).join("\n"))}</textarea>`
+      : `<input data-k="${s.key}" value="${esc(s.value)}" style="width:260px">`;
+    $("#view").innerHTML = `<div class="card"><h2>设置</h2>
+      ${list.map(s => `<label class="s">${esc(s.label)}</label><div class="help">${esc(s.help)}　默认：<code>${esc(Array.isArray(s.default) ? s.default.join(", ") || "无" : s.default)}</code></div>${field(s)}`).join("")}
+      <div class="form" style="margin-top:16px"><button class="b p" id="s_save">保存</button><span class="muted">清空某项 = 恢复默认；修改即时生效</span></div></div>`;
+    $("#s_save").onclick = async () => {
+      const body = {};
+      document.querySelectorAll("[data-k]").forEach(el => { body[el.dataset.k] = el.type === "checkbox" ? el.checked : el.value; });
+      await api("settings", {method: "PUT", body}); toast("已保存"); render();
+    };
+  },
+};
+render();
+</script>
+</body>
+</html>

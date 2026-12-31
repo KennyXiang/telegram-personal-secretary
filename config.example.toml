@@ -1,0 +1,55 @@
+# 复制为 config.toml 后修改。密钥不要写在这里，写在 .env。
+
+[app]
+tz = "UTC"
+# data_dir = "./data"          # Docker 中由 SECRETARY_DATA_DIR=/data 覆盖
+
+[llm]
+base_url = "https://api.deepseek.com"
+model = "deepseek-flash"
+daily_token_limit = 1000000
+
+[channels]
+enabled = ["telegram"]   # 未配置密钥的渠道会自动跳过
+
+[notify]
+primary = "telegram"
+urgent = []                # urgent 级别额外推送到这些渠道
+
+[admin]
+enabled = false                   # 管理后台；只通过 SSH 隧道访问（docker 只在服务器 127.0.0.1 上开放端口）
+host = "127.0.0.1"              # 本机监听。Docker 中如开启后台，改用 0.0.0.0 并保留宿主机回环端口映射。
+port = 5050
+
+[skills]
+enabled = ["todo", "obsidian", "memory", "mail", "fitness", "briefing", "chat", "life"]
+
+# 每个 skill 的私有配置写在 [skills.<name>]，会作为 ctx.config 传入
+
+[skills.mail]
+check_cron = "*/5 * * * *"      # 只连 IMAP，有新邮件才调用 LLM
+push_fyi = false                  # "可浏览"类（通知、收据、物流）也推送；广告订阅（ignore）始终不推
+push_action = false               # "需处理"类邮件也推送（合并为一条）；紧急的总是单独推送
+vip_senders = []                 # 发件人地址包含这些字符串的邮件至少算"需处理"，如 ["boss@corp.com", "@school.edu"]
+# urgent_keywords = [...]        # 覆盖默认的紧急关键词（见 skills/mail/skill.py DEFAULT_KEYWORDS）
+# 账号密码在 .env；没填的邮箱自动跳过。name 会显示在推送里，可改成好认的名字（如 "gmail-work"），但改名后该邮箱会重新回填 24 小时
+accounts = [
+  { name = "gmail",  host = "imap.gmail.com",   user_env = "GMAIL_USER",  pass_env = "GMAIL_APP_PASSWORD" },
+]
+
+[skills.memory]
+summary_cron = "55 23 * * *"    # 每晚把当天对话压缩成摘要
+maintenance_cron = "30 3 * * *" # 每晚归档过期记忆、清理旧数据（不调用大模型）
+review_cron = "0 4 * * 0"       # 每周日整理记忆：合并重复、归档过时（调用一次大模型）
+
+[skills.fitness]
+cron = "0 9 * * *"               # 训练日提醒时间；休息日不发
+
+[skills.chat]                    # 偶尔主动找你聊天；这些值都能在管理后台改
+enabled = false
+hours = "7-23"
+daily_target = 1.5
+min_gap_hours = 3
+
+[skills.briefing]
+cron = "0 8 * * *"               # 每日早报时间（主人时区）

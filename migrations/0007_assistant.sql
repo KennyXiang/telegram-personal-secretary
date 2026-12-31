@@ -1,0 +1,10 @@
+ALTER TABLE memories ADD COLUMN frozen INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE mails ADD COLUMN track_id INTEGER REFERENCES tracks(id) ON DELETE SET NULL;
+CREATE TABLE decisions(id INTEGER PRIMARY KEY, at TEXT DEFAULT CURRENT_TIMESTAMP, kind TEXT, reason TEXT);
+CREATE TABLE approvals(token TEXT PRIMARY KEY, expires INTEGER NOT NULL, payload TEXT NOT NULL);
+CREATE INDEX pending_mail ON mails(notified,category,id);
+CREATE INDEX memory_active ON memories(archived_at,pinned,updated_at);
+ALTER TABLE mails ADD COLUMN important INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tracks ADD COLUMN kind TEXT NOT NULL DEFAULT '一般';
+ALTER TABLE tracks ADD COLUMN deadline TEXT;
+CREATE INDEX track_deadline ON tracks(deadline);
