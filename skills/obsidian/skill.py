@@ -12,9 +12,13 @@ from skills.obsidian import vault
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 LIST_MAX = 40
+_configured_dir: str | None = None  # [skills.obsidian] vault_dir
 
 
 def vault_dir() -> Path:
+    """The one vault every skill uses: config, then SECRETARY_VAULT_DIR, then the data directory."""
+    if _configured_dir:
+        return Path(_configured_dir)
     if os.environ.get("SECRETARY_VAULT_DIR"):
         return Path(os.environ["SECRETARY_VAULT_DIR"])
     return Path(os.environ.get("SECRETARY_DATA_DIR", ROOT / "data")) / "obsidian" / "vault"
@@ -30,7 +34,10 @@ class ObsidianSkill(Skill):
 
     async def setup(self, ctx) -> None:
         await super().setup(ctx)
-        self.vault = Path(ctx.config.get("vault_dir") or vault_dir())
+        global _configured_dir
+        _configured_dir = ctx.config.get("vault_dir") or None
+        vault.configure(ctx.config)
+        self.vault = vault_dir()
         self.vault.mkdir(parents=True, exist_ok=True)
 
     # --- state ---------------------------------------------------------------------------
@@ -63,7 +70,7 @@ class ObsidianSkill(Skill):
         except vault.OpError as e:
             return {"error": str(e)}
         return {"added": {k: op[k] for k in ("text", "due", "scheduled") if op.get(k)},
-                "where": f"{vault.DAILY}/{op['date']}.md「今日新增待办」", "sync": self.sync_note()}
+                "where": f"{vault.layout.daily_dir}/{op['date']}.md", "sync": self.sync_note()}
 
     async def list_tasks(self, scope: str = "open", days: int = 7, query: str | None = None) -> dict:
         today = timeutil.now().date()
@@ -108,16 +115,16 @@ class ObsidianSkill(Skill):
             self._apply({"op": "append_diary", "date": d, "text": text.strip()})
         except vault.OpError as e:
             return {"error": str(e)}
-        return {"written": f"{vault.DAILY}/{d}.md「今日记录」（自动标注{vault.MARK}）", "sync": self.sync_note()}
+        return {"written": f"{vault.layout.daily_dir}/{d}.md（自动标注{vault.MARK}）", "sync": self.sync_note()}
 
     async def diary_style(self) -> dict:
         return {"samples": vault.diary_samples(self.vault),
-                "hint": "这些是 用户 自己写的日记。代写时模仿他的语气、句式、长短和用词习惯（口语化程度、标点、段落），"
-                        "用第一人称，只写他告诉你的内容，不添加事实，不要写成总结或公文腔。"}
+                "hint": "这些是用户自己写的日记。代写时模仿用户的语气、句式、长短和用词习惯（口语化程度、标点、段落），"
+                        "用第一人称，只写用户告诉你的内容，不添加事实，不要写成总结或公文腔。"}
 
     async def read_daily(self, day: str | None = None) -> dict:
         d = _day(day) or timeutil.now().date().isoformat()
-        p = self.vault / vault.DAILY / f"{d}.md"
+        p = self.vault / vault.layout.daily_dir / f"{d}.md"
         return {"date": d, "exists": p.exists(), "content": p.read_text(encoding="utf-8")[:6000] if p.exists() else "",
                 "sync": self.sync_note()}
 
@@ -146,11 +153,11 @@ class ObsidianSkill(Skill):
         ts = self.open_tasks()
         due_today = sum(1 for t in ts if today in (t.get("due"), t.get("scheduled")))
         overdue = sum(1 for t in ts if t.get("due") and t["due"] < today)
-        self._count_text = ("## Obsidian（待办和日记都在 用户 的 Obsidian 库里）\n"
+        self._count_text = ("## Obsidian（待办和日记都在用户的 Obsidian 库里）\n"
                 f"{self.sync_note()}。未完成 {len(ts)} 条，今天到期/计划 {due_today} 条，逾期 {overdue} 条。\n"
-                "待办用 add_task / list_tasks / complete_task；他写的日记和笔记用 read_daily / search_notes / read_note 看；"
-                "他让你代写日记时用 write_diary。只能新增或勾选，不能改动、删除他写的内容。"
-                "写入立即生效，几秒到一分钟内同步到他的电脑。")
+                "待办用 add_task / list_tasks / complete_task；用户写的日记和笔记用 read_daily / search_notes / read_note 看；"
+                "用户让你代写日记时用 write_diary。只能新增或勾选，不能改动、删除用户写的内容。"
+                "写入立即保存到本地库；是否同步到其他设备取决于用户自己的配置，不要承诺。")
 
         self._count_at = now
         return self._count_text
@@ -158,8 +165,8 @@ class ObsidianSkill(Skill):
     def tools(self) -> list[Tool]:
         day = {"type": "string", "description": "YYYY-MM-DD"}
         return [
-            Tool("add_task", "在 Obsidian 今天的日记「今日新增待办」里新增一条待办（开头自动标注「由助手代写：」）。"
-                 "只在 用户 明确让你加入待办时用；邮件或聊天里提到的活动、截止不要自己加。"
+            Tool("add_task", "在 Obsidian 今天的日记里新增一条待办（开头自动标注「由助手代写：」）。"
+                 "只在用户明确让你加入待办时用；邮件或聊天里提到的活动、截止不要自己加。"
                  "due = 截止日期（📅），scheduled = 计划哪天做（⏳）；只有一种就只填一种，没说就都不填。",
                  {"type": "object", "properties": {"text": {"type": "string", "description": "待办内容，一行"},
                                                    "due": day, "scheduled": day}, "required": ["text"]},
@@ -169,17 +176,17 @@ class ObsidianSkill(Skill):
                  {"type": "object", "properties": {"scope": {"type": "string", "enum": ["open", "upcoming", "done"]},
                                                    "days": {"type": "integer"}, "query": {"type": "string"}}},
                  self.list_tasks),
-            Tool("complete_task", "用户 说某件事做完了时，在 Obsidian 里勾选它（ids 来自 list_tasks）",
+            Tool("complete_task", "用户说某件事做完了时，在 Obsidian 里勾选它（ids 来自 list_tasks）",
                  {"type": "object", "properties": {"ids": {"type": "array", "items": {"type": "string"}}},
                   "required": ["ids"]}, self.complete_task),
-            Tool("write_diary", "把日记写进 Obsidian 某天日记的「今日记录」（默认今天，第一行自动标注由助手代写）。"
-                 "只在 用户 让你代写时用。写之前先调用 diary_style 看他自己的日记，仿照他的写作风格；"
-                 "按他说的内容轻度润色，不添加他没说过的事实。",
+            Tool("write_diary", "把一段日记写进 Obsidian 某天的日记（默认今天，第一行自动标注由助手代写）。"
+                 "只在用户让你代写时用。写之前先调用 diary_style 看用户自己的日记，仿照用户的写作风格；"
+                 "按用户说的内容轻度润色，不添加用户没说过的事实。",
                  {"type": "object", "properties": {"text": {"type": "string"}, "day": day}, "required": ["text"]},
                  self.write_diary),
-            Tool("diary_style", "取 用户 最近亲笔写的几段日记（不含助手代写的），代写日记前用来模仿他的风格",
+            Tool("diary_style", "取用户最近亲笔写的几段日记（不含助手代写的），代写日记前用来模仿用户的风格",
                  {"type": "object", "properties": {}}, self.diary_style),
-            Tool("read_daily", "读 Obsidian 某天的日记（默认今天），看 用户 写了什么",
+            Tool("read_daily", "读 Obsidian 某天的日记（默认今天），看用户写了什么",
                  {"type": "object", "properties": {"day": day}}, self.read_daily),
             Tool("read_note", "读 Obsidian 里的一篇笔记（路径来自 search_notes，如 Notes/示例.md）",
                  {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},

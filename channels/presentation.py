@@ -1,17 +1,10 @@
-"""Telegram text entities. No markup interpreter, model-provided URLs or link previews."""
+"""Telegram text entities. No markup interpreter, model-provided URLs or link previews.
+Links only come from [channels.telegram.links] in config.toml."""
 import re
 
-LINKS = {
-    "Walmart 订单": "https://www.walmart.com/orders",
-    "Walmart 订单详情": "https://www.walmart.com/orders",
-    "Steam 购买记录": "https://store.steampowered.com/account/history/",
-    "Gmail 收件箱": "https://mail.google.com/mail/",
-    "Google Play 控制台": "https://play.google.com/console/",
-}
-LABEL = re.compile("|".join(re.escape(k).replace(r"\ ",r"[ \t]*") for k in sorted(LINKS,key=len,reverse=True)),re.I)
 HEAD = re.compile(r"(?m)^(?:[📌✅📧⏰⚠🔎🏋🟢🔴🟡]\ufe0f?[ \t]*[^\n]{1,24}|先处理|需要你处理|不用操作|已处理|暂时不用管|今天截止|建议先处理)[：:]?[ \t]*$")
 ITEM = re.compile(r"(?m)^(?:[•·-] |\d{1,2}[.)、] ?)([^：:\n]{2,22})[：:]")
-CASE = re.compile(r"(?<![A-Za-z0-9])CAS-[A-Za-z0-9-]{5,50}(?![A-Za-z0-9])")
+CASE = re.compile(r"(?<![A-Za-z0-9])[A-Z]{2,6}-(?=[A-Za-z0-9-]*\d)[A-Za-z0-9-]{4,50}(?![A-Za-z0-9])")  # ticket / order numbers
 SYMBOLS = re.compile(r"[\U0001F000-\U0001FAFF\u2600-\u27bf\ufe0f\u200d\s]+")
 ACK = re.compile(r"(?:好[的哒嘞呀哦吧啦啊]?|收到(?:了|啦)?|明白了?|知道啦?|行[的吧]?|嗯+|ok(?:ay)?|可以了|没问题|了解了?|👌|👍🏻?)",re.I)
 THANKS = re.compile(r"(?:多谢|感谢|谢+|辛苦了?)(?:你|助手|啦|了|呀|啊|哦|哇|哈|~|～)*")
@@ -57,7 +50,12 @@ def chunks(text, limit=4000):
         start = end
 
 
-def entities(text, style=True, shortcuts=True, used=None):
+def _label(links):
+    return re.compile("|".join(re.escape(k).replace(r"\ ",r"[ \t]*") for k in sorted(links,key=len,reverse=True)),re.I)
+
+
+def entities(text, style=True, links=None, used=None):
+    """links: {label: url}. A label written in the text becomes a link, at most two per message."""
     used = set() if used is None else used
     spans = []
 
@@ -68,11 +66,11 @@ def entities(text, style=True, shortcuts=True, used=None):
         spans.append((a,b,{"type":kind,**fields}))
         return True
 
-    if shortcuts:
-        for m in LABEL.finditer(text):
+    if links:
+        for m in _label(links).finditer(text):
             if len(used)>=2:
                 break
-            url = next(v for k,v in LINKS.items() if k.replace(" ","").casefold()=="".join(m[0].split()).casefold())
+            url = next(v for k,v in links.items() if k.replace(" ","").casefold()=="".join(m[0].split()).casefold())
             if url not in used and add(m,"text_link",url=url):
                 used.add(url)
     if style:

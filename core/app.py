@@ -149,9 +149,15 @@ class App:
         for old in sorted(d.glob("secretary-*.db"))[:-BACKUPS_KEPT]:
             old.unlink()
 
+    def link_context(self) -> str:
+        links = self.cfg.get("channels", {}).get("telegram", {}).get("links", {})
+        if not links or not settings.enabled(self.store, "shortcuts"):
+            return ""
+        return "## 可用入口\n需要用户去这些页面操作时，原样写出入口名，客户端会加链接：" + "、".join(links)
+
     async def cmd_help(self, _: str) -> str:
         """/command（或 /help）— 显示所有命令和用法"""
-        lines = ["直接用自然语言跟我说就行，比如「明天下午三点提醒我开会」「记住我不吃香菜」「帮我跟进退款」。",
+        lines = ["直接用自然语言跟我说就行，比如「明天下午三点提醒我开会」「记住我习惯早起」「帮我跟进退款」。",
                  "", "快捷命令（不经过大模型，不花 token）："]
         seen = set()
         for _c, (_s, h) in sorted(self.commands.items()):
@@ -206,8 +212,8 @@ class App:
                 log.error("admin UI disabled: cannot bind port %s: %s", self.admin.port, e)
                 self.admin = None
         self.brain = Brain(self.store, self.llm, self.tools, {k: h for k, (_s, h) in self.commands.items()},
-                           [s.context for s in self.skills] + [self.handbook.context])
-        log.info("助手 started: skills=%s channels=%s", [s.name for s in self.skills],
+                           [s.context for s in self.skills] + [self.link_context, self.handbook.context])
+        log.info("secretary started: skills=%s channels=%s", [s.name for s in self.skills],
                  [c.name for c in self.channels])
 
     async def run(self) -> None:
@@ -233,7 +239,7 @@ class App:
             await c.close()
         await self.llm.close()
         self.store.close()
-        log.info("助手 stopped")
+        log.info("secretary stopped")
 
 
 def main() -> None:

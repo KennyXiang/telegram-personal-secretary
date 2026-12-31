@@ -13,7 +13,7 @@
   5. 推送：urgent 逐封以 urgent 级别推送；action 和 fyi 合并为一条 info 推送（`push_action` / `push_fyi` 可关）；ignore 从不推送。首次运行只回填，不推送。
 - **工具**（只读摘要，从不返回原文）：`mail_digest(hours, include_fyi)` `mail_search(query, days)` `mail_check_now`
 - **命令**：`/mail`（过去 24 小时摘要）
-- **配置**：`[skills.mail]` 的 `accounts`、`vip_senders`、`urgent_keywords`、`check_cron`、`push_action`、`push_fyi`；账号密码在 `.env`。
+- **配置**：`[skills.mail]` 的 `accounts`、`vip_senders`、`urgent_keywords`、`important_keywords`、`check_cron`、`push_action`、`push_fyi`；账号密码在 `.env`。
 - **各邮箱准备**：
   - Gmail：开启两步验证 → Google 账号「应用专用密码」生成 16 位密码。IMAP 默认开启。
   - iCloud：appleid.apple.com →「App 专用密码」。用户名填完整 @icloud.com 地址。
@@ -21,7 +21,7 @@
 
 ## D17 更新（覆盖上文旧默认行为）
 
-新增 important 位独立于紧急度。VIP、重要结果和跟进优先发中文摘要，合并模式下普通邮件早晚汇总，/mail all 查看 24 小时含初筛。群发可能只保留主题，不改邮箱状态。失败在邮件保留期内重试。按钮仅经主人点击才写待办。
+新增 important 位独立于紧急度。VIP、重要结果和跟进优先发中文摘要，合并模式下普通邮件早晚汇总，/mail all 查看 24 小时含初筛。群发可能只保留主题，不改邮箱状态。失败在邮件保留期内重试。按钮仅经用户点击才写待办。
 
 ## D18 更新
 

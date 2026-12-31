@@ -21,14 +21,14 @@ MAX_BACKOFF = 3           # unanswered streak beyond this doesn't lower the odds
 TOPICS_KEPT = 15
 TICK_MIN = 30
 
-PROMPT = """【主动聊天】现在不是 用户 在找你，是你主动开口的时刻。
-像朋友一样随口说一两句任务之外的日常：可以接着他最近提过的兴趣、项目、天气季节节日，或一句轻松的问候。
-- 不要催任务、不问热量体重、不查作业或训练，不提醒待办（那些有别的功能负责）。
+PROMPT = """【主动聊天】用户没有发来消息，这次由你主动开口。
+说一两句任务之外的日常：可以接着用户最近提过的话题、天气、季节或节日，也可以是一句简单的问候。
+- 不催促任务，不询问健康、体重、学习或工作进度，不提醒待办（由其他功能负责）。
 - 不虚构自己的经历或情感，不制造依赖，不必每次都提问。≤60 字，自然、不像模板。
 - 不要和这些最近聊过的话题重复：{topics}
-- 小事、短期兴趣、购物纠结、闲聊一律不追问。没有新内容就不发。不要索要回复。
-- 仅当最近三天 用户 明确说过一件重要的事且事件刚结束，才可标记 care=true，附 evidence 为他提到该事件的原话。问候一次即可。
-- 对方说嗯、好的、忙或没接话就自然结束。输出加上 care 布尔值。
+- 不追问用户随口提到的小事。没有新内容就不发。不要索要回复。
+- 仅当最近三天用户明确说过一件重要的事且事件刚结束，才可标记 care=true，附 evidence 为用户提到该事件的原话。问候一次即可。
+- 用户简短回应、表示在忙或没有回复就自然结束。输出加上 care 布尔值。
 只输出 JSON：{{"send": true 或 false, "topic": "两三个字的话题", "message": "要发的话"}}"""
 
 
@@ -54,7 +54,7 @@ class ChatSkill(Skill):
         return int(a), int(b)
 
     def unanswered(self) -> int:
-        """Proactive messages sent since 用户 last said anything."""
+        """Proactive messages sent since the owner last said anything."""
         last_user = self.ctx.store.one("SELECT MAX(id) i FROM messages WHERE role='user'")["i"] or 0
         return self.ctx.store.one("SELECT COUNT(*) n FROM messages WHERE channel='proactive' AND id > ?",
                                   (last_user,))["n"]
@@ -126,13 +126,13 @@ class ChatSkill(Skill):
             return {"sent": False, "reason": "话题重复或内容过长"}
         if any(x in msg for x in ("决定了吗", "后来呢", "怎么样了", "买了吗", "还纠结", "进展如何")):
             return {"sent": False, "reason": "避免追问"}
-        if not plan.get("care") and any(word in msg for word in ("面试", "答辩", "考试", "手术", "毕业", "后来", "上次", "前几天")):
+        if not plan.get("care") and any(word in msg for word in ("面试", "考试", "手术", "毕业", "后来", "上次", "前几天")):
             return {"sent":False, "reason":"旧话题未标重要依据"}
         if plan.get("care"):
             evidence = str(plan.get("evidence", "")).strip()
             owner = next((r for r in recent if r["role"] == "user" and evidence in r["content"]), None)
             if (not settings.enabled(self.ctx.store, "care") or len(evidence) < 5 or not owner
-                    or not any(k in owner["content"] for k in ("重要", "面试", "考试", "答辩", "紧张", "手术", "毕业"))
+                    or not any(k in owner["content"] for k in ("重要", "面试", "考试", "紧张", "手术", "毕业"))
                     or self.ctx.store.kv_get("chat.care") == owner["content"][:120]):
                 return {"sent": False, "reason": "没有新的重要事件依据"}
             self.ctx.store.kv_set("chat.care", owner["content"][:120])
@@ -155,7 +155,7 @@ class ChatSkill(Skill):
 
     def tools(self) -> list[Tool]:
         return [
-            Tool("pause_chat", "主人说先别主动找他聊天/想安静一阵时，暂停主动聊天若干小时（默认 24）",
+            Tool("pause_chat", "用户说先别主动聊天/想安静一阵时，暂停主动聊天若干小时（默认 24）",
                  {"type": "object", "properties": {"hours": {"type": "number"}}}, self.pause_chat),
             Tool("resume_chat", "恢复主动聊天", {"type": "object", "properties": {}}, self.resume_chat),
         ]

@@ -25,7 +25,7 @@ async def resolve(store, tools, token, accept):
         if not t:
             return "这件事已有变化，请先用 /track 核对。"
         if args["action"] == "close":
-            args = {"id":t["id"], "status":"closed", "note":"主人确认结束跟进"}
+            args = {"id":t["id"], "status":"closed", "note":"用户确认结束跟进"}
         else:
             days = args["action"]
             args = {"id":t["id"], "next_check":str(timeutil.now().date()+timedelta(days=days))}

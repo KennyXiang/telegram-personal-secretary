@@ -9,9 +9,9 @@ TRANSACTION = re.compile(
     r"tracking (?:number|update)|out for delivery|ready for pick[ -]?up|delivery update|proof of delivery)\b", re.I)
 LOW = re.compile(r"周报|每周精选|每周摘要|促销|优惠券|限时折扣|普通简报|newsletter|weekly (?:digest|report|roundup|update)|"
                  r"week in review|special offer|flash sale|coupon|% off|free shipping", re.I)
-EXCEPTION = re.compile(r"需你处理|必须提交|缴费截止|停课|考试改期|奖学金申请截止|付款失败|派送失败|异常登录|"
-                       r"action required|payment failed|class cancelled|delivery failed|security alert|"
-                       r"(?:your|tuition|assignment|application).{0,35}(?:deadline|due by|due on)", re.I)
+EXCEPTION = re.compile(r"需你处理|必须提交|缴费截止|付款失败|派送失败|异常登录|"
+                       r"action required|payment failed|delivery failed|security alert|"
+                       r"(?:your|payment|invoice|application).{0,35}(?:deadline|due by|due on)", re.I)
 
 
 def priority(mail, category, important, signals, vip, summary):
@@ -34,8 +34,8 @@ def advice(category, summary, suggestion):
     clean = " ".join(str(suggestion or "").split())[:110]
     if clean and not re.search(r"https?://|www\.|验证码|密码|转账|汇款|点击链接|已替你|已帮你", clean, re.I):
         return clean
-    if any(k in summary for k in ("申请","提交","作业","材料","课程","学费","课程安排")):
-        return "先核对学校系统中的截止时间和要求，建议尽早办妥，给补交或处理异常留出时间。"
+    if any(k in summary for k in ("申请","提交","材料")):
+        return "先核对原始通知中的截止时间和要求，建议尽早办妥，给补充材料或处理异常留出时间。"
     if any(k in summary for k in ("付款","扣款","账单","退款","登录")):
         return "先从官方应用核对记录，信息不符时再联系官方支持。"
     if any(k in summary for k in ("快递","包裹","派送")):

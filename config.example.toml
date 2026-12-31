@@ -12,6 +12,10 @@ daily_token_limit = 1000000
 [channels]
 enabled = ["telegram"]   # 未配置密钥的渠道会自动跳过
 
+# 文字链接：回复中出现左边的名称时加上右边的网址，每条消息最多两个。
+# [channels.telegram.links]
+# "邮箱收件箱" = "https://mail.example.com/"
+
 [notify]
 primary = "telegram"
 urgent = []                # urgent 级别额外推送到这些渠道
@@ -30,12 +34,23 @@ enabled = ["todo", "obsidian", "memory", "mail", "fitness", "briefing", "chat", 
 check_cron = "*/5 * * * *"      # 只连 IMAP，有新邮件才调用 LLM
 push_fyi = false                  # "可浏览"类（通知、收据、物流）也推送；广告订阅（ignore）始终不推
 push_action = false               # "需处理"类邮件也推送（合并为一条）；紧急的总是单独推送
-vip_senders = []                 # 发件人地址包含这些字符串的邮件至少算"需处理"，如 ["boss@corp.com", "@school.edu"]
+vip_senders = []                 # 发件人地址包含这些字符串的邮件至少算"需处理"，如 ["boss@corp.com", "@example.org"]
 # urgent_keywords = [...]        # 覆盖默认的紧急关键词（见 skills/mail/skill.py DEFAULT_KEYWORDS）
+important_keywords = []          # 发件人、主题或开头正文含这些词时交给模型判断，主题命中则标为重要
 # 账号密码在 .env；没填的邮箱自动跳过。name 会显示在推送里，可改成好认的名字（如 "gmail-work"），但改名后该邮箱会重新回填 24 小时
 accounts = [
   { name = "gmail",  host = "imap.gmail.com",   user_env = "GMAIL_USER",  pass_env = "GMAIL_APP_PASSWORD" },
 ]
+
+[skills.obsidian]                # 接入已有的库时，改成自己的目录和小节名
+# vault_dir = "/path/to/vault"    # 默认 data/obsidian/vault，也可用 SECRETARY_VAULT_DIR
+daily_dir = "Daily"               # 日记文件为 <daily_dir>/YYYY-MM-DD.md
+template = "Templates/Daily.md"   # 新建日记用的模板，不存在则用内置格式
+skip_dirs = ["Templates"]         # 不读也不写的目录
+tasks_heading = "## 待办"
+diary_heading = "## 日记"
+other_headings = []               # 模板里的其他小节名，提取日记文风时忽略
+nav = ""                          # 新日记顶部导航，可用 {prev} {next}，如 "[[Daily/{prev}]] · [[Daily/{next}]]"
 
 [skills.memory]
 summary_cron = "55 23 * * *"    # 每晚把当天对话压缩成摘要
@@ -52,4 +67,4 @@ daily_target = 1.5
 min_gap_hours = 3
 
 [skills.briefing]
-cron = "0 8 * * *"               # 每日早报时间（主人时区）
+cron = "0 8 * * *"               # 每日早报时间（用户时区）

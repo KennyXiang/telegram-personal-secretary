@@ -38,7 +38,7 @@ def test_gate(env):
 
 def test_speak_records_topic_and_backs_off(env):
     store = env[0]
-    c, llm, sink = chat_skill(env, [reply(True), reply(False, ""), reply(True, "新番看了吗", "新番")])
+    c, llm, sink = chat_skill(env, [reply(True), reply(False, ""), reply(True, "电影看了吗", "电影")])
     p0 = c.probability()
     r = run(c.speak())
     assert r["sent"] and sink.sent[-1][0] == "周末有什么想玩的吗"
@@ -50,7 +50,7 @@ def test_speak_records_topic_and_backs_off(env):
     assert not run(c.speak())["sent"] and len(sink.sent) == 1       # model chose silence
     run(c.speak())
     assert "周末" in llm.seen[2][0]["content"]                       # recent topic passed to avoid repeats
-    assert store.kv_get("chat.topics") == ["周末", "新番"]
+    assert store.kv_get("chat.topics") == ["周末", "电影"]
     store.execute("INSERT INTO messages(role,content) VALUES('user','看了')")
     assert c.unanswered() == 0
 

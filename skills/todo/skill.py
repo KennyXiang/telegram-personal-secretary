@@ -102,7 +102,7 @@ class TodoSkill(Skill):
         rows = [r for i in ids if (r := self._get(i))]
         if len(rows) > BULK_CONFIRM and not confirm:
             return {"needs_confirmation": True, "will_delete": [_row(r) for r in rows],
-                    "hint": "请先把这些条目给主人确认，主人同意后再以 confirm=true 调用"}
+                    "hint": "请先把这些条目给用户确认，用户同意后再以 confirm=true 调用"}
         for r in rows:
             self.ctx.store.execute("DELETE FROM todos WHERE id=?", (r["id"],))
         return {"deleted": [r["id"] for r in rows]}
@@ -131,9 +131,9 @@ class TodoSkill(Skill):
         ids = {"type": "array", "items": {"type": "integer"}, "description": "提醒 id 列表"}
         props = {
             "title": {"type": "string", "description": "提醒的内容"},
-            "remind_at": {"type": "string", "description": "提醒时间 YYYY-MM-DD HH:MM（主人时区）；到点推送给主人"},
+            "remind_at": {"type": "string", "description": "提醒时间 YYYY-MM-DD HH:MM（用户时区）；到点推送给用户"},
             "repeat_cron": {"type": "string",
-                            "description": "周期提醒的 5 段 cron 表达式（主人时区），如每个工作日 8 点 '0 8 * * 1-5'"},
+                            "description": "周期提醒的 5 段 cron 表达式（用户时区），如每个工作日 8 点 '0 8 * * 1-5'"},
             "note": {"type": "string", "description": "补充说明"},
         }
         return [
@@ -150,7 +150,7 @@ class TodoSkill(Skill):
                      "id": {"type": "integer"}, **props,
                      "clear": {"type": "array", "items": {"type": "string", "enum": ["repeat_cron", "note"]}}},
                   "required": ["id"]}, self.update_reminder),
-            Tool("delete_reminder", f"删除提醒记录。超过 {BULK_CONFIRM} 条需要主人确认后传 confirm=true",
+            Tool("delete_reminder", f"删除提醒记录。超过 {BULK_CONFIRM} 条需要用户确认后传 confirm=true",
                  {"type": "object", "properties": {"ids": ids, "confirm": {"type": "boolean"}},
                   "required": ["ids"]}, self.delete_reminder),
         ]

@@ -27,7 +27,8 @@ class Telegram(Channel):
     name = "telegram"
     bidirectional = True
 
-    def __init__(self, token: str, owner_id: str, store: Store):
+    def __init__(self, token: str, owner_id: str, store: Store, links: dict[str, str] | None = None):
+        self.links = links or {}
         self.owner_id = owner_id
         self.store = store
         self.http = httpx.AsyncClient(base_url=f"https://api.telegram.org/bot{token}",
@@ -177,10 +178,10 @@ class Telegram(Channel):
         used = set()
         preview = text.startswith("待确认")
         style = settings.enabled(self.store, "style") and not preview
-        shortcuts = settings.enabled(self.store, "shortcuts") and not preview
+        links = self.links if settings.enabled(self.store, "shortcuts") and not preview else None
         for i, piece in enumerate(pieces):
             opts = {"chat_id": self.owner_id, "text": piece, "link_preview_options": {"is_disabled":True}}
-            rich = entities(piece, style, shortcuts, used)
+            rich = entities(piece, style, links, used)
             if buttons and i == len(pieces)-1 and settings.enabled(self.store, "buttons"):
                 keys = [{"text": label, "callback_data": "act:" + token} for label, token in buttons]
                 opts["reply_markup"] = {"inline_keyboard": [keys[j:j+2] for j in range(0, len(keys), 2)]}
@@ -200,4 +201,4 @@ class Telegram(Channel):
 
 def create(cfg: dict, store: Store) -> Telegram | None:
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
-    return Telegram(token, os.environ.get("TELEGRAM_OWNER_ID", "").strip(), store) if token else None
+    return Telegram(token, os.environ.get("TELEGRAM_OWNER_ID", "").strip(), store, cfg.get("links")) if token else None

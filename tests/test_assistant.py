@@ -23,7 +23,7 @@ def test_priority_independent_from_action(env):
     s.kv_set("mail.gmail", {"last_uid": 1, "uidvalidity":7})
     m, llm, _, _ = setup_mail(env, [triage((0,"fyi","申请获批，无需回复"), (1,"fyi","退款到账"),
                                           (2,"action","明晚之前回信"),(3,"fyi","普通通知"))],
-        [[mk(2,"office@school.edu","申请结果",bulk=True),mk(3,subject="refund"),
+        [[mk(2,"office@example.org","申请结果",bulk=True),mk(3,subject="refund"),
           mk(4,subject="明晚回信"),mk(5,subject="普通消息")]])
     run(m.check())
     assert len(sink.sent)==2 and "获批" in sink.sent[0][0] and "退款" in sink.sent[1][0]
@@ -78,7 +78,7 @@ def test_quoted_injection_cannot_create_task(env):
 
 def test_frozen_and_temporary(env):
     m=setup_skill(MemorySkill(),env)
-    item=run(m.remember("这周想了解相机","temporary",True))["remembered"]
+    item=run(m.remember("这周想了解露营","temporary",True))["remembered"]
     assert item["expires"] and not item["pinned"]
     s=env[0]
     s.execute("update memories set frozen=1,expires_at='2001-01-01'")
@@ -89,8 +89,8 @@ def test_frozen_and_temporary(env):
 
 
 def test_no_chasing(env):
-    c, _, sink=chat_skill(env,[reply(True,"后来决定了吗","显示器"),reply(True,"最近有新番","游戏")])
-    env[0].kv_set("chat.topics",["游戏"])
+    c, _, sink=chat_skill(env,[reply(True,"后来决定了吗","购物"),reply(True,"最近降温了","天气")])
+    env[0].kv_set("chat.topics",["天气"])
     assert not run(c.speak())["sent"] and not run(c.speak())["sent"] and not sink.sent
 
 
@@ -109,8 +109,8 @@ def test_due_day_and_no_repeat(env):
 def test_life_and_time(env):
     s=env[0]
     life=setup_skill(Life(),env)
-    run(life.capture("愿望","看极光"))
-    assert "极光" in run(life.notes("愿望"))
+    run(life.capture("愿望","学游泳"))
+    assert "学游泳" in run(life.notes("愿望"))
     s.execute("insert into todos(title,remind_at,status,created_at) values('忙',?,'open','x')",
               (timeutil.to_db(timeutil.parse("2099-04-02 12:10")),))
     slot=run(life.suggest_slot("2099-04-02 12:00","2099-04-02 14:00",30))
@@ -145,21 +145,21 @@ def test_photo_never_stored(env):
     assert not s.one("select * from messages")
 
 
-def test_student_mail_priority(env):
+def test_configured_mail_priority(env):
     s, notify, sink, _=env
     notify.store,notify.batch=s,True
     s.kv_set("mail.gmail",{"last_uid":1,"uidvalidity":7})
     rows=[mk(2,subject="Your receipt",bulk=True),mk(3,subject="Out for delivery",bulk=True),
-          mk(4,"dept@school.edu","Weekly digest",bulk=True),
-          mk(5,"dept@school.edu","Weekly digest: tuition due by Friday",bulk=True),
+          mk(4,"dept@example.org","Weekly digest",bulk=True),
+          mk(5,"dept@example.org","Weekly digest: payment due by Friday",bulk=True),
           mk(6,subject="Special offer free shipping",bulk=True)]
     m,llm,_,_=setup_mail(env,[triage((0,"fyi","书店收据 USD 29"),(1,"fyi","包裹派送中"),
-                                     (2,"fyi","普通周报"),(3,"action","学费周五截止"),
-                                     (4,"fyi","包邮推广"))],[rows])
+                                     (2,"fyi","普通周报"),(3,"action","账单周五截止"),
+                                     (4,"fyi","包邮推广"))],[rows],{"important_keywords":["dept@example.org"]})
     run(m.check())
     assert len(sink.sent)==3 and len(llm.seen)==1
     assert "29" in sink.sent[0][0] and "派送中" in sink.sent[1][0]
-    assert "建议：" in sink.sent[2][0] and "学费" in sink.sent[2][0]
+    assert "建议：" in sink.sent[2][0] and "账单" in sink.sent[2][0]
     assert "普通周报" in run(m.cmd_mail("all")) and "普通周报" not in run(m.cmd_mail(""))
     assert "包邮推广" not in run(m.cmd_mail(""))
     assert not s.one("select 1 from approvals where payload like '%mail_task%' and payload like '%\"id\": 1%'")

@@ -100,10 +100,10 @@ def test_briefing(env, tmp_path):
     run(t.add_reminder("开会", remind_at=later))
     daily = tmp_path / "obsidian" / "vault" / "Daily"
     daily.mkdir(parents=True)
-    (daily / "2000-01-01.md").write_text(f"- [ ] 交报销 📅 2000-01-01\n- [ ] 交作业 📅 {today}\n- [ ] 读书\n- [x] 旧的 ✅ 2000-01-01\n")
+    (daily / "2000-01-01.md").write_text(f"- [ ] 交报销 📅 2000-01-01\n- [ ] 寄文件 📅 {today}\n- [ ] 读书\n- [x] 旧的 ✅ 2000-01-01\n")
     b = setup_skill(BriefingSkill(), env)
     text = b.compose()
-    assert "逾期" in text and "交报销" in text and "交作业" in text and "另有 1 条" in text and "旧的" not in text
+    assert "逾期" in text and "交报销" in text and "寄文件" in text and "另有 1 条" in text and "旧的" not in text
     if timeutil.parse(later).date() == timeutil.now().date():
         assert "开会" in text
     assert "冲突" not in text

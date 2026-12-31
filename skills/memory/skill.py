@@ -18,14 +18,14 @@ CATEGORIES = ["profile", "preference", "study", "health", "people", "project", "
 KINDS = ["一般","订阅","物流","退款","证件","纪念日","生日","申请"]
 STATUS = {"open": "进行中", "waiting": "等待中", "closed": "已结束"}
 
-SUMMARY_PROMPT = """把下面 用户 和助手「助手」今天的对话压缩成一段中文摘要（≤300 字），供以后回忆。
-写清楚：聊了哪些事、做了什么决定、记了哪些待办或提醒、用户 提到的新情况或心情（只写他明确说过的）。
+SUMMARY_PROMPT = """把下面用户和助手今天的对话压缩成一段中文摘要（≤300 字），供以后回忆。
+写清楚：聊了哪些事、做了什么决定、记了哪些待办或提醒、用户提到的新情况或心情（只写用户明确说过的）。
 不要编造，不要写验证码、密码、链接。只输出摘要正文。"""
 
-REVIEW_PROMPT = """你在帮 用户 的助手「助手」整理长期记忆，目标是保持记忆准确、精简、省 token。今天是 {today}。
+REVIEW_PROMPT = """你在整理用户的长期记忆，目标是保持记忆准确、精简、省 token。今天是 {today}。
 下面是全部有效记忆（JSON）。请保守地给出整理建议：
 - merge：说的是同一件事或高度重复的几条，合并成一条更完整的新内容（保留所有仍有效的细节）。
-- archive：明显已过时、已完成、有时效且已过期的事（例如某次考试已经考完、某个截止日已过、计划已取消）。
+- archive：明显已过时、已完成、有时效且已过期的事（例如某次预约已经结束、某个截止日已过、计划已取消）。
   长期稳定的事实（身份、偏好、家人、习惯、长期目标）即使很久没用也不要归档。拿不准就不动。
 - expire：有时效但还没过期、却没写失效日期的，给出 YYYY-MM-DD。
 - unpin：被 pin 的内容总长超过 {budget} 字时，挑最不常用的取消 pin。
@@ -143,7 +143,7 @@ class MemorySkill(Skill):
             if permanent:
                 self.ctx.store.execute("DELETE FROM memories WHERE id=?", (m["id"],))
             else:
-                self._archive(m["id"], "主人要求忘掉")
+                self._archive(m["id"], "用户要求忘掉")
         return {"forgotten": [m["id"] for m in rows], "recoverable_days": 0 if permanent else ARCHIVE_DAYS}
 
     # --- tracks ----------------------------------------------------------------
@@ -333,7 +333,7 @@ class MemorySkill(Skill):
             used += len(line)
         others = s.one("SELECT COUNT(*) n FROM memories WHERE archived_at IS NULL")["n"] - len(lines)
         if lines or others:
-            parts.append("## 关于 用户 的记忆（核心）\n" + "\n".join(lines)
+            parts.append("## 关于用户的记忆（核心）\n" + "\n".join(lines)
                          + (f"\n另有 {others} 条记忆，需要时用 recall 查。" if others else ""))
         tracks = s.all("SELECT id, title, status, next_check_at FROM tracks WHERE status!='closed' ORDER BY updated_at DESC LIMIT 24")
         if tracks:
@@ -348,16 +348,16 @@ class MemorySkill(Skill):
 
     # --- wiring --------------------------------------------------------------------
     def tools(self) -> list[Tool]:
-        when = "YYYY-MM-DD HH:MM 或 YYYY-MM-DD（主人时区）"
+        when = "YYYY-MM-DD HH:MM 或 YYYY-MM-DD（用户时区）"
         return [
             Tool("remember",
-                 "记住关于 用户 的稳定信息或偏好（不是待办）。核心、常用的信息设 pinned=true，会出现在每次对话里；"
+                 "记住关于用户的稳定信息或偏好（不是待办）。核心、常用的信息设 pinned=true，会出现在每次对话里；"
                  "细节类信息不 pin，需要时用 recall 查。不要记验证码、密码、证件号、银行账号。",
                  {"type": "object", "properties": {
                      "content": {"type": "string", "description": "一句完整、可独立理解的事实"},
                      "category": {"type": "string", "enum": CATEGORIES},
                      "pinned": {"type": "boolean"},
-                     "expires": {"type": "string", "description": "有时效的事实填失效日期 YYYY-MM-DD（如「这周期中考」），到期自动归档；长期事实不填"}},
+                     "expires": {"type": "string", "description": "有时效的事实填失效日期 YYYY-MM-DD（如「下周三有预约」），到期自动归档；长期事实不填"}},
                   "required": ["content"]}, self.remember),
             Tool("recall", "按关键词（空格分隔，任一命中）或类别查记忆；archived=true 查已归档的",
                  {"type": "object", "properties": {"query": {"type": "string"},
@@ -370,8 +370,8 @@ class MemorySkill(Skill):
                      "category": {"type": "string", "enum": CATEGORIES}, "pinned": {"type": "boolean"},
                      "expires": {"type": "string", "description": "YYYY-MM-DD"}, "clear_expires": {"type": "boolean"},
                      "restore": {"type": "boolean"}}, "required": ["id"]}, self.update_memory),
-            Tool("forget", f"忘掉记忆（归档，{ARCHIVE_DAYS} 天内可恢复）。超过 {BULK_CONFIRM} 条需要主人确认后传 confirm=true；"
-                           "主人明确要求彻底删除才用 permanent=true",
+            Tool("forget", f"忘掉记忆（归档，{ARCHIVE_DAYS} 天内可恢复）。超过 {BULK_CONFIRM} 条需要用户确认后传 confirm=true；"
+                           "用户明确要求彻底删除才用 permanent=true",
                  {"type": "object", "properties": {"ids": {"type": "array", "items": {"type": "integer"}},
                                                    "confirm": {"type": "boolean"}, "permanent": {"type": "boolean"}},
                   "required": ["ids"]}, self.forget),

@@ -20,3 +20,5 @@ See each skills directory for its tools, schedules and permissions. The runtime 
 ## 11. Decisions
 
 D21 public distribution — Use SECRETARY_* environment variables, UTC fallback, opt-in loopback administration and isolated data storage. No deployment-specific defaults or user profile are required.
+
+D22 generic configuration — Vault layout, link shortcuts and extra mail keywords live in config.toml. Prompts make no assumption about who the user is.

@@ -191,13 +191,13 @@ const VIEWS = {
     const pinnedChars = all.memories.filter(m => m.pinned).reduce((n, m) => n + m.content.length, 0);
     $("#view").innerHTML = `
     <div class="card"><h2>新增记忆</h2><div class="form">
-      <input type="text" id="m_c" placeholder="一句完整的事实，如：不吃香菜">
+      <input type="text" id="m_c" placeholder="一句完整的事实，如：习惯早起">
       <select id="m_cat">${Object.entries(CATS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
       <label class="muted"><input type="checkbox" id="m_pin"> 📌 每次对话都带上</label>
       <label class="muted">失效日期 <input type="date" id="m_exp"></label>
       <button class="b p" id="m_add">添加</button></div>
       <p class="help">📌 的记忆每次对话都会发给模型（当前约 ${pinnedChars} 字，上限 2500），其余需要时才查。
-      冻结会保留记忆并阻止改写和过期，仍可检索。短期记忆默认七天归档。<br>有时效的事（如某次考试）填失效日期，到期自动归档。每周日助手会合并重复、归档过时的记忆；归档的 30 天内可恢复。</p></div>
+      冻结会保留记忆并阻止改写和过期，仍可检索。短期记忆默认七天归档。<br>有时效的事（如某次预约）填失效日期，到期自动归档。每周日助手会合并重复、归档过时的记忆；归档的 30 天内可恢复。</p></div>
     <div class="card"><h2>${arch ? "已归档" : "记忆"}（${r.count}）
       <span style="float:right;font-weight:400"><label class="muted"><input type="checkbox" id="m_arch" ${arch ? "checked" : ""}> 看已归档</label>
       <input id="m_q" placeholder="搜索" value="${esc(q)}" style="width:140px"></span></h2>
@@ -239,7 +239,7 @@ const VIEWS = {
     const ST = {open:"进行中", waiting:"等待中", closed:"已结束"};
     $("#view").innerHTML = `
     <div class="card"><h2>新增跟进事项</h2><div class="form">
-      <input type="text" id="k_title" placeholder="要跟进的事，如：商店 申诉">
+      <input type="text" id="k_title" placeholder="要跟进的事，如：订单退款">
       <select id="k_kind"><option>一般</option><option>订阅</option><option>退款</option><option>物流</option><option>生日</option><option>纪念日</option><option>证件</option><option>申请</option></select>
       <label class="muted">重要日期 <input type="date" id="k_due"></label>
       <input id="k_kw" placeholder="邮件关键词，逗号分隔" style="width:200px">
