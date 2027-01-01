@@ -1,23 +1,25 @@
-## 首次公开发布（D22）
-## 更新记录
+# Changelog (D23)
 
-### D22 · 2026-12-31 · 通用配置
-模型和语音转写改用 OpenAI 兼容接口，可换任意服务商。新增配置自检 python -m core.check。提示词不再预设用户身份。移除健身、游戏查询、网页摘要和预设链接。
+### D23 · 2026-12-31 · English and Chinese
+Interface, prompts, dashboard and documentation in English and Chinese, English by default. Switch with /language or in config.toml.
 
-### D21 · 2026-12-31 · 能力手册
-新增 /abilities 和 /updates。回答能力问题时核对运行配置；历史版本写过的功能可能已关闭。
+### D22 · 2026-12-31 · Generic setup
+Any OpenAI-compatible API for chat and transcription. New setup check: python -m core.check. Prompts no longer assume who the user is. Removed fitness, game lookup, web page summaries and preset links.
 
-### D20 · 2026-12-31 · 报告阅读
-每件事独立成段，时间、金额、操作建议紧跟事项。长消息优先按段切分，日常聊天不套报告模板。
+### D21 · 2026-12-31 · Handbook
+Added /abilities and /updates. Answers about features are checked against the running configuration; features from older versions may be off.
 
-### D19 · 2026-12-31 · Telegram 表达
-支持贴纸回应、引用贴纸复用、短句反应、重点加粗、编号等宽。
+### D20 · 2026-12-31 · Readable reports
+Each item is its own paragraph with time, amount and advice next to it. Long messages split between paragraphs; everyday chat is left alone.
 
-### D18 · 2026-12-31 · 邮件优先级和持续跟进
-收据、快递和重要通知优先。普通周报和营销降级。决策邮件附建议，复查逐渐延长间隔，过时按钮失效。
+### D19 · 2026-12-31 · Telegram
+Reactions to stickers, sticker reuse, reactions to short messages, bold highlights, monospaced reference numbers.
 
-### D17 · 2026-12-31 · 生活助手
-新增引用、确认按钮、图片、分类随手记、时间建议和记忆冻结。可选的语音转写依赖配置。
+### D18 · 2026-12-31 · Email priority and follow-ups
+Receipts, deliveries and important notices first; digests and marketing played down. Email that needs a decision comes with advice, checks are spaced out over time, outdated buttons stop working.
+
+### D17 · 2026-12-31 · Everyday helper
+Quotes, confirmation buttons, images, quick notes by category, time suggestions and frozen memories. Optional voice transcription needs configuration.
 
 ### D16 · 2026-11-26 · Obsidian
-待办和日记直接读写 Markdown 笔记库，限制为追加和明确授权的勾选。
+Tasks and diary are read from and written to Markdown notes, limited to adding and to check-offs you ask for.

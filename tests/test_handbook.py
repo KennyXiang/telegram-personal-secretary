@@ -6,21 +6,27 @@ from types import SimpleNamespace
 
 from core import settings
 from core.app import App
-from core.capabilities import FILE, GUIDES, REQUIRES, RELEASES, VERSION
+from core.capabilities import BOOKS, PROMPTS, REQUIRES
 from core.reports import listed_reply, report
 from core.types import Message
 from tests.test_core import FakeLLM
 from channels.presentation import chunks
 
 
+VERSION=BOOKS["en"].version
+
+
 def test_release_coverage():
-    root=FILE.parents[1]
+    root=PROMPTS.parent
     cfg=tomllib.loads((root/"config.example.toml").read_text(encoding="utf-8"))
-    assert set(cfg["skills"]["enabled"]) <= {k for k,_,_ in GUIDES}
+    assert set(cfg["skills"]["enabled"]) <= {k for k,_,_ in BOOKS["en"].guides}
     assert REQUIRES.keys()==settings.FEATURES.keys()
     changes=(root/"CHANGELOG.md").read_text(encoding="utf-8")
-    assert re.search(r"（(D\d+)）",changes)[1]==VERSION
-    assert len({v.split(" · ")[0] for v in RELEASES})==len(RELEASES)
+    assert re.search(r"\((D\d+)\)",changes)[1]==VERSION
+    ids=[[v.split(" · ")[0] for v in b.releases] for b in BOOKS.values()]
+    assert ids[0]==ids[1] and len(set(ids[0]))==len(ids[0])
+    en,zh=BOOKS["en"],BOOKS["zh"]
+    assert [g[0] for g in en.guides]==[g[0] for g in zh.guides] and en.notes.keys()==zh.notes.keys()
 
 
 def test_live_handbook(tmp_path,monkeypatch):
@@ -28,7 +34,7 @@ def test_live_handbook(tmp_path,monkeypatch):
     monkeypatch.delenv("ASR_API_KEY",raising=False)
     monkeypatch.setenv("LLM_API_KEY","secret-for-test")
     async def check():
-        a=App({"llm":{"model":"test-model","vision":True},"skills":{"enabled":["life","chat","memory"]},"admin":{"enabled":False}},True)
+        a=App({"app":{"language":"zh"},"llm":{"model":"test-model","vision":True},"skills":{"enabled":["life","chat","memory"]},"admin":{"enabled":False}},True)
         await a.setup()
         a.channels.append(SimpleNamespace(name="telegram"))
         async def cmd(text):

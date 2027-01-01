@@ -1,12 +1,12 @@
 """Telegram text entities. No markup interpreter, model-provided URLs or link previews."""
 import re
 
-HEAD = re.compile(r"(?m)^(?:[📌✅📧⏰⚠🔎🏋🟢🔴🟡]\ufe0f?[ \t]*[^\n]{1,24}|先处理|需要你处理|不用操作|已处理|暂时不用管|今天截止|建议先处理)[：:]?[ \t]*$")
-ITEM = re.compile(r"(?m)^(?:[•·-] |\d{1,2}[.)、] ?)([^：:\n]{2,22})[：:]")
+HEAD = re.compile(r"(?m)^(?:[📌✅📧⏰⚠🔎🏋🟢🔴🟡]\ufe0f?[ \t]*[^\n]{1,40}|Do first|Nothing to do|先处理|需要你处理|不用操作|已处理|暂时不用管|今天截止|建议先处理)[：:]?[ \t]*$")
+ITEM = re.compile(r"(?m)^(?:[•·-] |\d{1,2}[.)、] ?)([^：:\n]{2,40})(?:：|:(?=\s))")
 CASE = re.compile(r"(?<![A-Za-z0-9])[A-Z]{2,6}-(?=[A-Za-z0-9-]*\d)[A-Za-z0-9-]{4,50}(?![A-Za-z0-9])")  # ticket / order numbers
 SYMBOLS = re.compile(r"[\U0001F000-\U0001FAFF\u2600-\u27bf\ufe0f\u200d\s]+")
-ACK = re.compile(r"(?:好[的哒嘞呀哦吧啦啊]?|收到(?:了|啦)?|明白了?|知道啦?|行[的吧]?|嗯+|ok(?:ay)?|可以了|没问题|了解了?|👌|👍🏻?)",re.I)
-THANKS = re.compile(r"(?:多谢|感谢|谢+|辛苦了?)(?:你|助手|啦|了|呀|啊|哦|哇|哈|~|～)*")
+ACK = re.compile(r"(?:好[的哒嘞呀哦吧啦啊]?|收到(?:了|啦)?|明白了?|知道啦?|行[的吧]?|嗯+|ok(?:ay)?|可以了|没问题|了解了?|got it|noted|sure|cool|great|sounds good|will do|👌|👍🏻?)",re.I)
+THANKS = re.compile(r"(?:many )?(?:thanks|thank you|thx|ty)(?: so much| a lot| very much)?|(?:多谢|感谢|谢+|辛苦了?)(?:你|助手|啦|了|呀|啊|哦|哇|哈|~|～)*", re.I)
 
 
 def reaction(text):
@@ -15,7 +15,7 @@ def reaction(text):
         return "❤"
     if ACK.fullmatch(s) or s in ("收到啦","好滴","好哇","好嘞收到","知道了","明白啦","没问题啦"):
         return "👍"
-    if re.fullmatch(r"(?:哈{2,}|笑死我?了?|😂|🤣)+",s):
+    if re.fullmatch(r"(?:哈{2,}|笑死我?了?|(?:ha){2,}h?|lol|😂|🤣)+",s,re.I):
         return "😁"
     if re.fullmatch(r"(?:😭|😢|🥺|😞)+",s):
         return "😢"

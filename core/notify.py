@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 
 from core.types import INFO, URGENT, Channel
+from core.i18n import L
 
 log = logging.getLogger(__name__)
 
@@ -29,20 +30,20 @@ class Notifier:
         if s and level != URGENT:
             stamp = "notice." + kind
             if kind != "important" and s.kv_get(stamp) == key:
-                self.record(kind, "相同事件已发送")
+                self.record(kind, L("Same event already sent", "相同事件已发送"))
                 return False
             if kind == "review" and settings.enabled(s, "quiet") and self.batch:
                 if kind == "review":
                     s.kv_set("digest.review", text[:800])
-                self.record(kind, "合并到早报")
+                self.record(kind, L("Merged into the morning brief", "合并到早报"))
                 return False
         sent = await self(text, level, **kwargs)
         if sent and s:
             s.kv_set("notice." + kind, key)
             s.kv_set("notice.last", timeutil.to_db(timeutil.now()))
-        reasons = {"urgent":"紧急邮件", "important":"重要、VIP 或跟进命中", "evening":"有尚未汇报的邮件",
-                   "briefing":"每日截止与邮件汇总", "chat":"通过时段和话题检查"}
-        self.record(kind, "已发送 · " + reasons.get(kind, "按计划") if sent else "发送失败")
+        reasons = {"urgent":L("urgent email", "紧急邮件"), "important":L("important, VIP or matches a follow-up", "重要、VIP 或跟进命中"), "evening":L("unreported email", "有尚未汇报的邮件"),
+                   "briefing":L("daily deadlines and email summary", "每日截止与邮件汇总"), "chat":L("passed the time and topic checks", "通过时段和话题检查")}
+        self.record(kind, L("Sent · ", "已发送 · ") + reasons.get(kind, L("as scheduled", "按计划")) if sent else L("Failed to send", "发送失败"))
         return sent
 
     batch = False

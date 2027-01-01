@@ -7,6 +7,7 @@ import httpx
 
 from core.store import Store
 from core.types import URGENT, Channel
+from core.i18n import L
 
 
 class Bark(Channel):
@@ -19,7 +20,7 @@ class Bark(Channel):
 
     async def send(self, text: str, level: str = URGENT) -> None:
         r = await self.http.post("/push", json={
-            "device_key": self.key, "title": "助手", "body": text[:1000], "group": "secretary",
+            "device_key": self.key, "title": L("Assistant", "助手"), "body": text[:1000], "group": "secretary",
             "level": "timeSensitive" if level == URGENT else "active"})
         r.raise_for_status()
 

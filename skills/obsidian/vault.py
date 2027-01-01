@@ -4,7 +4,7 @@ The vault may be synced by an external tool: skip Syncthing conflict copies when
 atomically so a sync never picks up a half-written note.
 Write rules: never change text the owner wrote. The only writes are
 appending a task / a diary paragraph to a daily note (created from the template if there is one), both
-starting with 「由助手代写」, and checking off one exact task line the owner said is done.
+starting with "Added by assistant", and checking off one exact task line the owner said is done.
 """
 from __future__ import annotations
 
@@ -13,14 +13,16 @@ import os
 import re
 from datetime import date
 from pathlib import Path
+from core.i18n import L
 
 DAILY = "Daily"                    # daily notes are Daily/YYYY-MM-DD.md
 TEMPLATE = "Templates/Daily.md"    # used for new daily notes when the file exists
 SKIP_PREFIXES = ("Templates/",)    # never read or written
-MARK = "由助手代写"
-TASKS_HEADING = "## 待办"
-DIARY_HEADING = "## 日记"
-SECTION_NAMES = {"待办", "日记"}
+# Written in the current language; both languages are always recognised when reading.
+MARKS = ("Added by assistant", "由助手代写")
+TASKS_HEADINGS = ("## Tasks", "## 待办")
+DIARY_HEADINGS = ("## Diary", "## 日记")
+SECTION_NAMES = {h[3:] for h in TASKS_HEADINGS + DIARY_HEADINGS}
 CONFLICT = ".sync-conflict-"  # Syncthing's copy when two devices changed the same note
 
 TASK_RE = re.compile(r"^(\s*)[-*+] \[(.)\] (.*)$")
@@ -28,6 +30,10 @@ DATE_RE = re.compile(r"(📅|⏳|🛫|✅|❌|➕)️?\s*(\d{4}-\d{2}-\d{2})")
 NOISE_RE = re.compile(r"[🔺⏫🔼🔽⏬]️?|🔁[^📅⏳🛫✅❌➕]*")
 DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FIELDS = {"📅": "due", "⏳": "scheduled", "🛫": "start", "✅": "done", "❌": "cancelled"}
+
+
+def mark() -> str:
+    return L(*MARKS)
 
 
 class OpError(Exception):
@@ -81,7 +87,7 @@ def scan_tasks(root: Path) -> list[dict]:
 
 
 def own_writing(text: str) -> str:
-    """Prose the owner wrote in a diary: no headings, tasks, links, code, or 「由助手代写」 blocks."""
+    """Prose the owner wrote in a diary: no headings, tasks, links, code, or assistant-written blocks."""
     out, fenced, ours = [], False, False
     for line in text.split("\n"):
         s = line.strip()
@@ -92,7 +98,7 @@ def own_writing(text: str) -> str:
         if s.startswith("#") or bare in SECTION_NAMES:  # headings, with or without Markdown marks
             ours = False
             continue
-        if bare == MARK:
+        if bare in MARKS:
             ours = True
             continue
         if fenced or ours or not s or TASK_RE.match(line) or s.startswith(("[[", "<!--", ">")):
@@ -131,16 +137,16 @@ def safe_path(root: Path, rel: str) -> Path:
     parts = rel.split("/")
     if (not rel.endswith(".md") or rel.startswith("/") or any(p in ("", ".", "..") or p.startswith(".") for p in parts)
             or rel.startswith(SKIP_PREFIXES) or CONFLICT in rel):
-        raise OpError(f"不允许的路径：{rel}")
+        raise OpError(L(f"path not allowed: {rel}", f"不允许的路径：{rel}"))
     p = (root / rel).resolve()
     if root.resolve() not in p.parents:
-        raise OpError(f"不允许的路径：{rel}")
+        raise OpError(L(f"path not allowed: {rel}", f"不允许的路径：{rel}"))
     return p
 
 
 def _day(s) -> str:
     if not isinstance(s, str) or not DAY_RE.match(s):
-        raise OpError(f"日期格式不对：{s}")
+        raise OpError(L(f"invalid date: {s}", f"日期格式不对：{s}"))
     date.fromisoformat(s)
     return s
 
@@ -152,13 +158,14 @@ def daily_text(root: Path, day: str) -> str:
         s = s.replace("<% tp.file.title %>", day)
         if "<%" not in s:
             return s
-    return f"{DIARY_HEADING}\n\n\n{TASKS_HEADING}\n"
+    return f"{L(*DIARY_HEADINGS)}\n\n\n{L(*TASKS_HEADINGS)}\n"
 
 
-def insert_in_section(text: str, heading: str, block: str, tight: bool) -> str:
-    """Add `block` at the end of the section under `heading` (appending the section if missing)."""
+def insert_in_section(text: str, headings: tuple[str, str], block: str, tight: bool) -> str:
+    """Add `block` at the end of the section with this heading in either language (appending the section if missing)."""
     lines = text.split("\n")
-    idx = next((i for i, l in enumerate(lines) if l.strip() == heading), None)
+    heading = L(*headings)
+    idx = next((i for i, l in enumerate(lines) if l.strip() in headings), None)
     if idx is None:
         return text.rstrip("\n") + f"\n\n{heading}\n\n{block}\n"
     end = next((i for i in range(idx + 1, len(lines)) if re.match(r"#{1,2} ", lines[i])), len(lines))
@@ -176,7 +183,7 @@ def _one_line(s) -> str:
     s = re.sub(r"\s+", " ", str(s or "")).strip()
     s = re.sub(r"^[-*+] \[.\]\s*", "", s)
     if not s:
-        raise OpError("内容为空")
+        raise OpError(L("text is empty", "内容为空"))
     return s
 
 
@@ -197,29 +204,29 @@ def apply(root: Path, op: dict, today: str | None = None) -> str:
         p = safe_path(root, rel)
         text = p.read_text(encoding="utf-8") if p.exists() else daily_text(root, day)
         if kind == "add_task":
-            line = f"- [ ] {MARK}：{_one_line(op.get('text'))}"
+            line = f"- [ ] {mark()}{L(': ', '：')}{_one_line(op.get('text'))}"
             if op.get("scheduled"):
                 line += f" ⏳ {_day(op['scheduled'])}"
             if op.get("due"):
                 line += f" 📅 {_day(op['due'])}"
-            text = insert_in_section(text, TASKS_HEADING, line, tight=True)
+            text = insert_in_section(text, TASKS_HEADINGS, line, tight=True)
         else:
             body = str(op.get("text") or "").strip()
             if not body:
-                raise OpError("内容为空")
-            text = insert_in_section(text, DIARY_HEADING, f"{MARK}\n\n{body}", tight=False)
+                raise OpError(L("text is empty", "内容为空"))
+            text = insert_in_section(text, DIARY_HEADINGS, f"{mark()}\n\n{body}", tight=False)
         _write(p, text)
         return rel
     if kind == "complete_task":
         rel, raw = op.get("path", ""), op.get("raw", "")
         p = safe_path(root, rel)
         if not p.exists():
-            raise OpError(f"文件不存在：{rel}")
+            raise OpError(L(f"file does not exist: {rel}", f"文件不存在：{rel}"))
         lines = p.read_text(encoding="utf-8").split("\n")
         for i, l in enumerate(lines):
             if l.strip() == raw.strip() and TASK_RE.match(l) and TASK_RE.match(l).group(2) == " ":
                 lines[i] = l.replace("[ ]", "[x]", 1).rstrip() + f" ✅ {_day(op.get('done') or today)}"
                 _write(p, "\n".join(lines))
                 return rel
-        raise OpError("找不到这条未完成任务（可能已被改动或已勾选）")
-    raise OpError(f"未知操作：{kind}")
+        raise OpError(L("open task not found (it may have been changed or checked off)", "找不到这条未完成任务（可能已被改动或已勾选）"))
+    raise OpError(L(f"unknown operation: {kind}", f"未知操作：{kind}"))

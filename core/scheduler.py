@@ -11,6 +11,7 @@ from croniter import croniter
 from core import timeutil
 from core.store import Store
 from core.types import URGENT, Job
+from core.i18n import L
 
 log = logging.getLogger(__name__)
 ALERT_AFTER = 3            # consecutive failures before alerting the owner
@@ -27,7 +28,7 @@ class Scheduler:
 
     def add(self, job: Job) -> None:
         if job.name in self.jobs:
-            raise ValueError(f"任务名重复: {job.name}")
+            raise ValueError(L(f"duplicate job name: {job.name}", f"任务名重复: {job.name}"))
         croniter(job.cron)  # validate early
         self.jobs[job.name] = job
         self._next[job.name] = croniter(job.cron, timeutil.now()).get_next(datetime)
@@ -37,7 +38,7 @@ class Scheduler:
         if name not in self.jobs:
             raise KeyError(name)
         if not croniter.is_valid(cron):
-            raise ValueError(f"cron 表达式无效: {cron}")
+            raise ValueError(L(f"invalid cron expression: {cron}", f"cron 表达式无效: {cron}"))
         job = self.jobs[name]
         self.jobs[name] = Job(job.name, cron, job.func)
         self._next[name] = croniter(cron, timeutil.now()).get_next(datetime)
@@ -77,4 +78,4 @@ class Scheduler:
         recently = st["alerted_at"] and now - timeutil.from_db(st["alerted_at"]) < ALERT_SILENCE
         if st["fail_streak"] >= ALERT_AFTER and not recently:
             self.store.execute("UPDATE jobs_state SET alerted_at=? WHERE name=?", (timeutil.to_db(now), name))
-            await self.notify(f"⚠️ 定时任务「{name}」已连续失败 {st['fail_streak']} 次：{err[:200]}", URGENT)
+            await self.notify(L(f"⚠️ Scheduled job \"{name}\" has failed {st['fail_streak']} times in a row: {err[:200]}", f"⚠️ 定时任务「{name}」已连续失败 {st['fail_streak']} 次：{err[:200]}"), URGENT)

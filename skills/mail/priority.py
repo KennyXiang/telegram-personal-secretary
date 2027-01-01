@@ -1,5 +1,6 @@
 """Separate time pressure, importance and next action without another inference."""
 import re
+from core.i18n import L
 
 TRANSACTION = re.compile(
     r"收据|电子发票|支付成功|扣款成功|付款凭证|交易凭证|订单确认|购物小票|付款收据|包裹正在|物流信息|物流状态|快递通知|收款凭证|已发货|已寄出|快递到达|快递签收|快递在途|包裹送达|包裹到达|快递派送|物流更新|物流通知|配送中|派送中|已送达|已签收|待取件|取件通知|包裹已|快递已|快件已|"
@@ -31,13 +32,14 @@ def priority(mail, category, important, signals, vip, summary):
 def advice(category, summary, suggestion):
     if category not in ("urgent","action"):
         return ""
-    clean = " ".join(str(suggestion or "").split())[:110]
-    if clean and not re.search(r"https?://|www\.|验证码|密码|转账|汇款|点击链接|已替你|已帮你", clean, re.I):
+    clean = " ".join(str(suggestion or "").split())[:240]
+    if clean and not re.search(r"https?://|www\.|verification code|password|wire transfer|click the link|I have already|验证码|密码|转账|汇款|点击链接|已替你|已帮你", clean, re.I):
         return clean
-    if any(k in summary for k in ("申请","提交","材料")):
-        return "先核对原始通知中的截止时间和要求，建议尽早办妥，给补充材料或处理异常留出时间。"
-    if any(k in summary for k in ("付款","扣款","账单","退款","登录")):
-        return "先从官方应用核对记录，信息不符时再联系官方支持。"
-    if any(k in summary for k in ("快递","包裹","派送")):
-        return "先在订单页核对取件地点和时限，再决定是否改约。"
-    return "先核对原信中的要求和期限，有明确截止再安排提醒。"
+    low = summary.lower()
+    if any(k in low for k in ("application","submit","document","申请","提交","材料")):
+        return L("Check the deadline and requirements in the original notice and do it early, so there is time to fix problems.", "先核对原始通知中的截止时间和要求，建议尽早办妥，给补充材料或处理异常留出时间。")
+    if any(k in low for k in ("payment","charge","bill","refund","sign-in","login","付款","扣款","账单","退款","登录")):
+        return L("Check the record in the official app first; contact official support only if something does not match.", "先从官方应用核对记录，信息不符时再联系官方支持。")
+    if any(k in low for k in ("parcel","package","delivery","courier","快递","包裹","派送")):
+        return L("Check the pickup place and time on the order page, then decide whether to reschedule.", "先在订单页核对取件地点和时限，再决定是否改约。")
+    return L("Check the requirements and deadline in the original email; set a reminder if there is a firm date.", "先核对原信中的要求和期限，有明确截止再安排提醒。")

@@ -99,7 +99,7 @@ def test_due_day_and_no_repeat(env):
     notify.store, notify.batch=s, True
     m=setup_skill(MemorySkill(),env)
     day=str(timeutil.now().date()+timedelta(days=7))
-    run(m.track("会员续费",kind="订阅",deadline=day))
+    run(m.track("会员续费",kind="subscription",deadline=day))
     b=setup_skill(BriefingSkill(),env)
     run(b.send_brief())
     run(b.send_brief())
@@ -185,7 +185,7 @@ def test_delegation_review_and_close(env):
     tools=ToolRegistry(s)
     for t in m.tools():
         tools.register(m,t)
-    t=run(m.track("书店退款",["ref-128"],kind="退款"))["tracking"]
+    t=run(m.track("书店退款",["ref-128"],kind="refund"))["tracking"]
     assert t.get("next_check")
     run(m.update_track(t["id"], next_check="2020-02-02"))
     b=setup_skill(BriefingSkill(),env)
@@ -208,7 +208,7 @@ def test_failed_brief_never_advances_review(env):
     notify.store=s
     notify.channels.clear()
     m=setup_skill(MemorySkill(),env)
-    run(m.track("待查退款",deadline="2025-01-01",kind="退款"))
+    run(m.track("待查退款",deadline="2025-01-01",kind="refund"))
     run(setup_skill(BriefingSkill(),env).send_brief())
     assert s.one("select reviews from tracks")["reviews"]==0
 
@@ -217,7 +217,7 @@ def test_ambiguous_mail_never_resolves(env):
     s=env[0]
     m=setup_skill(MemorySkill(),env)
     for title in ("书店退款","超市退款"):
-        run(m.track(title,["shared-brand"],kind="退款"))
+        run(m.track(title,["shared-brand"],kind="refund"))
     assert run(m.on_mail([{"id":100,"subject":"shared-brand 已到账"}]))=={}
     assert not s.one("select 1 from track_notes")
     assert run(m.list_tracks())["count"]==2

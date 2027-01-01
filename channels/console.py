@@ -7,6 +7,7 @@ from typing import Awaitable, Callable
 
 from core.store import Store
 from core.types import URGENT, Channel, Message
+from core.i18n import L
 
 
 class Console(Channel):
@@ -23,7 +24,7 @@ class Console(Channel):
                 await on_message(Message(self.name, "owner", line.strip()))
 
     async def send(self, text: str, level: str = "info") -> None:
-        print(("🔔 " if level == URGENT else "") + "助手> " + text, flush=True)
+        print(("🔔 " if level == URGENT else "") + L("assistant> ", "助手> ") + text, flush=True)
 
 
 def create(cfg: dict, store: Store) -> Console:

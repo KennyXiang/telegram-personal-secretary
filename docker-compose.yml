@@ -7,9 +7,9 @@ services:
     volumes:
       - ./data:/data
       - ./config.toml:/app/config.toml:ro
-      - ./prompts/persona.md:/app/prompts/persona.md:ro
+      - ./prompts:/app/prompts:ro
     ports:
-      - "127.0.0.1:5050:5050"   # 只在服务器本机开放，通过 ssh -L 5050:127.0.0.1:5050 访问
+      - "127.0.0.1:5050:5050"   # this machine only; from elsewhere: ssh -L 5050:127.0.0.1:5050 <server>
     mem_limit: 160m
     memswap_limit: 160m
     logging:

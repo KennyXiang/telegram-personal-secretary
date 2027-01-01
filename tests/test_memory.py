@@ -41,7 +41,7 @@ def test_context_includes_pinned_tracks_and_summaries(env):
     store.execute("INSERT INTO daily_summaries VALUES('2026-11-18','聊了出行安排','x')")
     ctx = m.context()
     assert "称呼用户为小明" in ctx and "不重要的细节" not in ctx and "另有 1 条" in ctx
-    assert "商店 退款（等待中" in ctx and "聊了出行安排" in ctx
+    assert "商店 退款 (等待中" in ctx and "聊了出行安排" in ctx
 
 
 def test_track_lifecycle(env):

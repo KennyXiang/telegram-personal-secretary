@@ -17,6 +17,7 @@ from channels.presentation import chunks, entities, reaction
 from core.store import Store
 from core import settings
 from core.types import INFO, Channel, Message
+from core.i18n import L
 
 log = logging.getLogger(__name__)
 MAX_LEN = 4000
@@ -71,7 +72,7 @@ class Telegram(Channel):
                 chat = (m.get("chat") or {}).get("id")
                 if not self.owner_id:
                     await self._api("sendMessage", chat_id=chat,
-                                    text=f"你的 Telegram user id 是 {sender}\n把它填进 .env 的 TELEGRAM_OWNER_ID 后重启助手。")
+                                    text=L(f"Your Telegram user id is {sender}\nPut it in TELEGRAM_OWNER_ID in .env and restart the assistant.", f"你的 Telegram user id 是 {sender}\n把它填进 .env 的 TELEGRAM_OWNER_ID 后重启助手。"))
                     continue
                 if sender != self.owner_id or m.get("chat", {}).get("type") != "private":
                     log.warning("ignored message from non-owner %s", sender)
@@ -80,7 +81,7 @@ class Telegram(Channel):
                     await self.receive(m, sender, on_message)
                 except Exception:  # noqa: BLE001 — keep polling no matter what
                     log.exception("handling message failed")
-                    await self.send("处理消息时出错了，详情见日志。")
+                    await self.send(L("Something went wrong with that message. See the log for details.", "处理消息时出错了，详情见日志。"))
 
     async def callback(self, cb, on_message):
         chat = cb.get("message", {}).get("chat", {})
@@ -121,36 +122,36 @@ class Telegram(Channel):
         text = m.get("text") or m.get("caption") or ""
         ref = m.get("reply_to_message") or {}
         quote = ref.get("text") or ref.get("caption") or ""
-        if ref.get("sticker") and text.strip() in ("发这个表情", "发这张贴纸", "/sticker"):
+        if ref.get("sticker") and text.strip() in ("send this sticker", "发这个表情", "发这张贴纸", "/sticker"):
             try:
                 await self._api("sendSticker", chat_id=self.owner_id, sticker=ref["sticker"]["file_id"])
             except (RuntimeError, httpx.HTTPError):
                 await self.send(ref["sticker"].get("emoji") or "😊")
             return
         if ref.get("sticker"):
-            quote = "贴纸 " + (ref["sticker"].get("emoji") or "")
+            quote = L("Sticker ", "贴纸 ") + (ref["sticker"].get("emoji") or "")
         msg = Message(self.name, sender, text, quote)
         if m.get("photo") and settings.enabled(self.store, "photos"):
             choices = [p for p in m["photo"] if p.get("file_size", 0) <= 1048576]
             if choices:
                 msg.image = await self.media(choices[-1])
             if not msg.image:
-                return await self.send("图片太大或下载失败，请发小一点的照片。")
+                return await self.send(L("The image is too large or could not be downloaded. Please send a smaller one.", "图片太大或下载失败，请发小一点的照片。"))
         elif m.get("voice"):
             if not settings.enabled(self.store, "voice") or not self.voice_ready:
-                return await self.send("没接通语音转写，请先发文字。")
+                return await self.send(L("Voice transcription is not set up. Please send text.", "没接通语音转写，请先发文字。"))
             if m["voice"].get("duration", 61) > 60:
-                return await self.send("语音请控制在一分钟内。")
+                return await self.send(L("Please keep voice messages under one minute.", "语音请控制在一分钟内。"))
             msg.voice = await self.media(m["voice"])
             if not msg.voice:
-                return await self.send("语音过大或下载失败。")
+                return await self.send(L("The recording is too large or could not be downloaded.", "语音过大或下载失败。"))
         elif m.get("sticker"):
             emoji = m["sticker"].get("emoji") or "😊"
             if not settings.enabled(self.store, "reactions"):
-                return await on_message(Message(self.name, sender, "发了一张贴纸 " + emoji, quote))
+                return await on_message(Message(self.name, sender, L("Sent a sticker ", "发了一张贴纸 ") + emoji, quote))
             return await self.react(m, reaction(emoji) or "❤", emoji)
         elif not text:
-            return await self.send("请发文字、贴纸或照片。")
+            return await self.send(L("Please send text, a sticker or a photo.", "请发文字、贴纸或照片。"))
         elif not quote and len(text) <= 48 and settings.enabled(self.store, "reactions") and (emoji := reaction(text)):
             return await self.react(m, emoji, text)
         asyncio.create_task(self._typing())
@@ -176,7 +177,7 @@ class Telegram(Channel):
             log.warning("TELEGRAM_OWNER_ID not set; dropping message")
             return
         pieces = list(chunks(text, MAX_LEN))
-        preview = text.startswith("待确认")
+        preview = text.startswith(("Please confirm · ", "待确认"))
         style = settings.enabled(self.store, "style") and not preview
         for i, piece in enumerate(pieces):
             opts = {"chat_id": self.owner_id, "text": piece, "link_preview_options": {"is_disabled":True}}

@@ -8,7 +8,7 @@ backups/
 config.toml
 data/
 
-# 个人资料：只放本地和服务器 data/，不进 git
+# personal data stays local
 private/
 .env.*
 !.env.example

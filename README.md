@@ -1,45 +1,45 @@
 # Telegram Personal Secretary
 
-A self-hosted, single-user Telegram assistant built with Python 3.12, asyncio and SQLite. It keeps tasks in Markdown, schedules reminders and can summarize incoming mail. The default conversation and dashboard language is Simplified Chinese.
+English | [中文](README.zh-CN.md)
 
-一个可自托管的单用户 Telegram 助手。用长轮询接收消息，无需开放公网端口。待办和日记保存在 Markdown 文件中，提醒、记忆和跟进事项保存在 SQLite 中。
+A self-hosted, single-user assistant on Telegram, built with Python 3.12, asyncio and SQLite. It uses long polling, so no public port is needed. Tasks and diary are plain Markdown files; reminders, memories and follow-ups are in SQLite. Works in English and Chinese.
 
-## 从一条消息开始
+## What it does
 
-| 在私聊中发送 | 助手会做什么 |
+| Send in the private chat | The assistant |
 | --- | --- |
-| 帮我把周五前交报告加到待办 | 先展示预览，确认后写入当天笔记 |
-| 明早九点提醒我取包裹 | 创建定时提醒 |
-| /brief | 汇总待办、提醒、跟进和邮件 |
-| /abilities | 根据当前配置列出可用功能和限制 |
-| /status | 查看运行状态、模型用量和定时任务 |
+| Add "hand in the report by Friday" to my tasks | shows a preview and writes it to today's note once you confirm |
+| Remind me to pick up the parcel at 9 tomorrow | sets a reminder |
+| /brief | sums up tasks, reminders, follow-ups and email |
+| /abilities | lists what is available with your configuration |
+| /status | shows uptime, token usage and scheduled jobs |
 
-另有分类随手记和可选的主动聊天。各模块的命令和权限见 [skills](skills/)。
+It also takes quick notes by category and can start a chat now and then if you turn that on. Commands and permissions of each module are in [skills](skills/).
 
-## 让 AI 帮你配置
+## Let an AI set it up
 
-用能读写文件、运行命令的 AI 编程助手（Claude Code、Codex、Cursor 等），把下面这段发给它。密钥由你自己填进 `.env`，不要发到对话里。
-
-```text
-帮我部署 https://github.com/KennyXiang/telegram-personal-secretary
-
-先读仓库里的 AGENTS.md，按里面的步骤做。
-- 需要我决定的事（时区、用哪家模型、要不要接邮箱）一次问完。
-- 密钥和密码不要让我发在对话里。告诉我去哪里申请、填到 .env 的哪一行，由我自己填。不要读取或输出 .env 的内容。
-- 我填好后运行 python -m core.check，按结果修到全部通过，再启动。
-- 最后告诉我怎么停止、更新和备份。
-```
-
-想调整功能，也可以直接让它改：
+Paste this into a coding agent that can edit files and run commands (Claude Code, Codex, Cursor and so on). You put the keys into `.env` yourself; never send them in the conversation.
 
 ```text
-先读 AGENTS.md 和 DESIGN.md。我想让助手：【写你要的功能】。
-做成 skills/ 下的新模块，不改动无关代码，写好测试并跑通 python -m pytest -q。
+Help me deploy https://github.com/KennyXiang/telegram-personal-secretary
+
+Read AGENTS.md in the repository first and follow its steps.
+- Ask me everything you need to know at once (language, time zone, model provider, whether to connect email).
+- Do not ask me to send keys or passwords in this conversation. Tell me where to get each one and which line of .env it belongs in, and I will fill it in. Do not read or print .env.
+- When I am done, run python -m core.check and fix things until everything passes, then start it.
+- Finally, tell me how to stop, update and back it up.
 ```
 
-## 手动配置
+The same works for new features:
 
-需要 Python 3.12。
+```text
+Read AGENTS.md and DESIGN.md first. I want the assistant to: [describe the feature].
+Make it a new module under skills/, leave unrelated code alone, write tests and make python -m pytest -q pass.
+```
+
+## Manual setup
+
+Needs Python 3.12.
 
 ```sh
 git clone https://github.com/KennyXiang/telegram-personal-secretary.git
@@ -51,120 +51,124 @@ cp .env.example .env && chmod 600 .env
 cp config.example.toml config.toml
 ```
 
-密钥写在 `.env`，其他设置写在 `config.toml`。填好下面两项必填内容，再检查并启动：
+Keys go into `.env`, everything else into `config.toml`. Fill in the two required parts below, then check and start:
 
 ```sh
-python -m core.check    # 逐项测试配置，不显示密钥
+python -m core.check    # tests each service, never shows keys
 python -m core.app
 ```
 
-同一个 Telegram 令牌只能运行一个实例。时区在 `config.toml` 的 `[app]` 中设置，例如 `Asia/Shanghai`，默认 UTC。
+Run only one instance per Telegram token. Set your time zone under `[app]` in `config.toml`, e.g. `America/New_York`; the default is UTC.
 
-### 大模型（必填）
+### Language
 
-支持任意 OpenAI 兼容接口（`/chat/completions`）。模型必须支持工具调用，否则待办和提醒用不了。
+English is the default. For Chinese set `language = "zh"` under `[app]` in `config.toml`, or send `/language zh` in the chat. This changes the interface, prompts and replies. You can switch at any time; existing tasks, diary entries and memories keep working.
 
-| 位置 | 填什么 |
+### Model (required)
+
+Any OpenAI-compatible API (`/chat/completions`) works. The model must support tool calling, otherwise tasks and reminders will not work.
+
+| Where | What |
 | --- | --- |
-| `.env` 的 `LLM_API_KEY` | 服务商的 API 密钥。本地模型不需要密钥时填任意字符 |
-| `config.toml` 的 `[llm] base_url` | 服务商文档里的 OpenAI 兼容地址，不含 `/chat/completions` |
-| `config.toml` 的 `[llm] model` | 模型名 |
-| `config.toml` 的 `[llm] vision` | 模型能看图时设为 `true`，之后可以直接发照片 |
+| `LLM_API_KEY` in `.env` | Your provider's API key. For local models that need none, enter any text |
+| `[llm] base_url` in `config.toml` | The OpenAI-compatible URL from your provider's documentation, without `/chat/completions` |
+| `[llm] model` in `config.toml` | The model name |
+| `[llm] vision` in `config.toml` | `true` if the model accepts images; you can then send photos |
 
-例如本机的 Ollama：
+For example, Ollama on the same machine:
 
 ```toml
 [llm]
 base_url = "http://localhost:11434/v1"
-model = "你下载的模型名"
+model = "the model you pulled"
 ```
 
-在 Docker 中运行时，`localhost` 指容器自己，要换成宿主机的地址。
+Inside Docker, `localhost` is the container itself; use the address of the host instead.
 
-### Telegram（必填）
+### Telegram (required)
 
-1. 私聊 [@BotFather](https://t.me/BotFather)，发送 `/newbot` 创建机器人，把令牌填入 `TELEGRAM_BOT_TOKEN`。
-2. 启动程序，给机器人发一条消息，它会回复你的数字 ID。
-3. 把 ID 填入 `TELEGRAM_OWNER_ID`，重启。之后它只回应你。
+1. Message [@BotFather](https://t.me/BotFather), send `/newbot`, and put the token into `TELEGRAM_BOT_TOKEN`.
+2. Start the program and send your bot a message. It replies with your numeric id.
+3. Put the id into `TELEGRAM_OWNER_ID` and restart. From then on it only answers you.
 
-### 邮箱（可选）
+### Email (optional)
 
-只读检查，不会发信、删信或改变已读状态。填好对应的两行就会启用，不填则跳过。密码一栏填应用专用密码或授权码，不是登录密码。
+Read-only: it never sends, deletes or marks anything as read. A mailbox is used as soon as its two lines are filled in. The password is an app password or authorization code, not your login password.
 
-| 邮箱 | `.env` 变量 | 怎么拿到密码 |
+| Mailbox | Variables in `.env` | Where to get the password |
 | --- | --- | --- |
-| Gmail | `GMAIL_USER`、`GMAIL_APP_PASSWORD` | 先开启两步验证，再到 [应用专用密码](https://myaccount.google.com/apppasswords) 生成 |
-| iCloud | `ICLOUD_USER`、`ICLOUD_APP_PASSWORD` | 在 [Apple 账户](https://account.apple.com) 生成 App 专用密码。用户名填 @ 前面的部分，登录失败再试完整地址 |
-| QQ 邮箱 | `QQ_USER`、`QQ_AUTH_CODE` | 网页版设置中开启 IMAP 服务，生成授权码 |
+| Gmail | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Turn on 2-Step Verification, then create an [app password](https://myaccount.google.com/apppasswords) |
+| iCloud | `ICLOUD_USER`, `ICLOUD_APP_PASSWORD` | Create an app-specific password at [Apple Account](https://account.apple.com). The user name is the part before the @; if that fails, try the full address |
+| QQ Mail | `QQ_USER`, `QQ_AUTH_CODE` | Enable IMAP in the web settings and generate an authorization code |
 
-其他支持 IMAP 密码登录的邮箱，在 `config.toml` 的 `accounts` 里照格式加一行。同一服务的第二个邮箱也这样加，换一组变量名即可：
+For any other mailbox that allows IMAP with a password, add a line to `accounts` in `config.toml`. A second mailbox at the same provider works the same way, with its own variable names:
 
 ```toml
 { name = "work", host = "imap.example.com", user_env = "WORK_USER", pass_env = "WORK_PASSWORD" },
 ```
 
-Outlook、Hotmail 和 Microsoft 365 只接受 OAuth 登录，暂不支持。
+Outlook, Hotmail and Microsoft 365 only accept OAuth and are not supported yet.
 
-### 其他可选服务
+### Other optional services
 
-- **语音转写：** 在 `.env` 填 `ASR_API_KEY`，接口地址和模型在 `config.toml` 的 `[asr]` 中设置，需兼容 OpenAI 的 `/audio/transcriptions`。
-- **Bark 推送（iOS）：** 在 `.env` 填 `BARK_KEY`，再把 `config.toml` 的 `[channels] enabled` 改为 `["telegram", "bark"]`，`[notify] urgent` 改为 `["bark"]`。紧急通知会同时发到 Bark。
+- **Voice transcription:** set `ASR_API_KEY` in `.env`. URL and model are under `[asr]` in `config.toml`; the API must be compatible with OpenAI's `/audio/transcriptions`.
+- **Bark notifications (iOS):** set `BARK_KEY` in `.env`, then in `config.toml` change `[channels] enabled` to `["telegram", "bark"]` and `[notify] urgent` to `["bark"]`. Urgent messages then also go to Bark.
 
 ### Docker Compose
 
-填好 `.env` 和 `config.toml` 后：
+With `.env` and `config.toml` filled in:
 
 ```sh
-mkdir -p data                 # Linux 上需让 UID 1000 可写：sudo chown 1000 data
+mkdir -p data                 # on Linux it must be writable by UID 1000: sudo chown 1000 data
 docker compose build
 docker compose run --rm secretary python -m core.check
 docker compose up -d
 ```
 
-停止用 `docker compose down`。修改 `.env` 或 `config.toml` 后运行 `docker compose up -d --force-recreate`。
+Stop with `docker compose down`. After changing `.env` or `config.toml`, run `docker compose up -d --force-recreate`.
 
-## 角色卡
+## Persona
 
-角色卡决定助手的性格、语气和称呼，写在 `prompts/persona.md`，就是一段普通文字：
-
-```text
-你叫小岚，是用户的私人助理。
-性格：冷静、可靠，偶尔带一点冷幽默。
-说话方式：短句，先说结论。不用感叹号，不说客套话。
-称呼用户为「老板」。
-用户心情不好时，先听，不急着给建议。
-```
-
-直接运行时，保存后下一条消息生效；Docker 中用 `docker compose restart` 生效。也可以在管理后台的「人格」页编辑，那里保存的内容优先于文件。
-
-角色卡只影响说话方式，不会改变权限和确认步骤。建议控制在 500 字以内，因为每次对话都会带上。
-
-不支持直接导入 PNG 或 JSON 角色卡。可以把角色卡的文字内容和下面这段一起发给任意 AI 来转换或新写：
+The persona sets the assistant's character, tone and how it addresses you. It is plain text in `prompts/en/persona.md` (`prompts/zh/persona.md` for Chinese):
 
 ```text
-帮我写一份 Telegram 私人助理的角色卡，输出纯文本，不要 Markdown，500 字以内。
-只写：名字、性格、说话方式、怎么称呼我、闲聊时和办事时分别是什么语气、不要做什么。
-用「你是……」开头。不要写剧情、场景、示例对话，也不要写它有哪些功能。
-
-我想要的角色：【描述，或粘贴现有角色卡的内容】
+You are Robin, the user's personal assistant.
+Character: calm, reliable, with a touch of dry humor.
+Style: short sentences, conclusion first. No exclamation marks, no pleasantries.
+Call the user "boss".
+When the user is in a bad mood, listen first and do not rush to give advice.
 ```
 
-## 数据和权限
+It takes effect with the next message, no restart needed. You can also edit it on the Persona page of the dashboard; what you save there takes priority over the files, in both languages.
 
-- 管理后台默认关闭，**没有独立登录验证**。本机可在 `[admin]` 开启，访问 http://127.0.0.1:5050 。容器中需将内部 host 改为 `0.0.0.0`，保留 Compose 的宿主机回环绑定，仅在可信网络中使用。远程访问请用 SSH 隧道。
-- 数据库和备份在 `data/`。默认笔记目录为 `data/obsidian/vault/`，可通过 `SECRETARY_VAULT_DIR` 指定独立目录。首次接入已有库前先备份，详见 [笔记规则](skills/obsidian/README.md)。
-- Telegram 接收聊天内容。你配置的模型服务可能收到对话、记忆、笔记片段和图片。启用语音转写后，音频会发送给你配置的转写服务。
-- 启用邮箱后，新邮件的部分正文会发送给模型做分类和摘要，本地只保存摘要。详见 [邮件模块](skills/mail/README.md)。
-- 不要提交密钥、实际配置、笔记、数据库或备份。权限边界见 [DESIGN.md](DESIGN.md)。
+The persona only changes how it talks, not its permissions or confirmation steps. Keep it under about 300 words, because it is part of every conversation.
 
-## 测试
+PNG or JSON character cards cannot be imported directly. Give the text of the card, together with this prompt, to any AI to convert it or write a new one:
+
+```text
+Write a persona for my personal assistant on Telegram. Plain text, no Markdown, at most 300 words.
+Cover only: name, character, way of speaking, how to address me, tone when chatting and when getting things done, and what to avoid.
+Start with "You are ...". No plot, scenes or sample dialogue, and do not list features.
+
+The character I want: [describe it, or paste an existing character card]
+```
+
+## Data and permissions
+
+- The dashboard is off by default and **has no login**. Turn it on under `[admin]` and open http://127.0.0.1:5050. In a container set its host to `0.0.0.0`, keep the loopback port mapping in Compose, and use it only on a trusted network. For remote access use an SSH tunnel.
+- Database and backups are in `data/`. Notes are in `data/obsidian/vault/` by default; use `SECRETARY_VAULT_DIR` for another folder. Back up an existing vault before connecting it, see [the rules for notes](skills/obsidian/README.md).
+- Telegram receives the conversation. The model provider you configure may receive conversations, memories, note excerpts and images. With voice transcription on, recordings go to the transcription provider you configure.
+- With email on, part of the text of new mail is sent to the model for sorting and summaries; only the summaries are stored. See [the email module](skills/mail/README.md).
+- Do not commit keys, your configuration, notes, databases or backups. The security boundaries are in [DESIGN.md](DESIGN.md).
+
+## Tests
 
 ```sh
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-测试使用模拟模型和临时数据。管理后台测试需要允许监听本机回环端口。
+Tests use a fake model and temporary data. The dashboard test needs to listen on a local port.
 
 ## License
 

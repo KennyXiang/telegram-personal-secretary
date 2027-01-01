@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -24,6 +25,7 @@ from urllib.parse import parse_qs, urlparse
 from croniter import croniter
 
 from core import settings, timeutil
+from core.i18n import L, language
 
 if TYPE_CHECKING:
     from core.app import App
@@ -31,6 +33,12 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 HTML = Path(__file__).with_name("admin.html")
 ALLOWED_HOSTS = {"localhost", "127.0.0.1"}
+
+
+def page() -> str:
+    """admin.html holds every text as ⟦English¦中文⟧; keep the side for the current language."""
+    side = 2 if language() == "zh" else 1
+    return re.sub(r"⟦([^¦⟧]*)¦([^⟧]*)⟧", lambda m: m[side], HTML.read_text(encoding="utf-8"))
 
 
 class HttpError(Exception):
@@ -85,7 +93,7 @@ class Admin:
                 raise HttpError(403, "missing X-Secretary header")
             url = urlparse(req.path)
             if method == "GET" and url.path in ("/", "/index.html"):
-                return self._send(req, 200, HTML.read_bytes(), "text/html; charset=utf-8")
+                return self._send(req, 200, page().encode(), "text/html; charset=utf-8")
             length = int(req.headers.get("Content-Length") or 0)
             body = json.loads(req.rfile.read(length) or b"{}") if length else {}
             fut = asyncio.run_coroutine_threadsafe(
@@ -160,11 +168,11 @@ class Admin:
         }
 
     def _defaults(self) -> dict[str, Any]:
-        from core.brain import PERSONA_FILE
+        from core.brain import persona_file
         a = self.app
         d: dict[str, Any] = {**settings.DEFAULTS,
-            "persona": PERSONA_FILE.read_text(encoding="utf-8") if PERSONA_FILE.exists() else "",
-            "llm.model": a.llm._model, "llm.daily_token_limit": a.llm._limit}
+            "persona": persona_file().read_text(encoding="utf-8") if persona_file().exists() else "",
+            "language": a.default_language, "llm.model": a.llm._model, "llm.daily_token_limit": a.llm._limit}
         for skill in a.skills:
             d.update(skill.setting_defaults())
         d.update({f"cron.{n}": c for n, c in a.cron_defaults.items()})
@@ -172,28 +180,31 @@ class Admin:
 
     def get_settings(self) -> list[dict]:
         defaults = self._defaults()
-        return [{"key": k, "label": lbl, "type": typ, "help": hlp, "default": defaults[k],
+        return [{"key": k, "label": settings.label(k), "type": typ, "help": settings.help_text(k), "default": defaults[k],
                  "value": settings.get(self.app.store, k, defaults[k])}
-                for k, (lbl, typ, hlp) in settings.SETTINGS.items() if k in defaults]
+                for k, (_, typ, _) in settings.SETTINGS.items() if k in defaults]
 
     def put_settings(self, body: dict) -> list[dict]:
         defaults = self._defaults()
         for key, value in body.items():
             if key not in defaults:
-                raise ValueError(f"未知或未启用的设置: {key}")
+                raise ValueError(L(f"unknown or disabled setting: {key}", f"未知或未启用的设置: {key}"))
             typ = settings.SETTINGS[key][1]
             if value in (None, ""):
                 value = None
             elif typ in ("int", "float"):
                 value = int(value) if typ == "int" else float(value)
                 if value <= 0:
-                    raise ValueError("必须是正数")
+                    raise ValueError(L("must be a positive number", "必须是正数"))
             elif typ == "bool":
                 value = bool(value)
             elif typ == "list":
                 value = [v.strip() for v in (value if isinstance(value, list) else str(value).splitlines()) if v.strip()]
             elif typ == "cron" and not croniter.is_valid(str(value)):
-                raise ValueError(f"cron 表达式无效: {value}")
+                raise ValueError(L(f"invalid cron expression: {value}", f"cron 表达式无效: {value}"))
+            if key == "language":
+                self.app.switch_language(value)
+                continue
             if typ == "cron":
                 self.app.scheduler.set_cron(key[len("cron."):], value or defaults[key])
             settings.put(self.app.store, key, value)

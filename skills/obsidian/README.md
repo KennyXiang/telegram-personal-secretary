@@ -1,23 +1,16 @@
-# Obsidian
+# obsidian
 
-默认使用数据目录下的 obsidian/vault，也可以设置 SECRETARY_VAULT_DIR。同步由用户自行配置。
+Tasks and diary in a folder of Markdown notes. Obsidian itself is not required.
 
-日记文件为 `Daily/YYYY-MM-DD.md`，待办写在「## 待办」，日记写在「## 日记」。需要别的结构时改 `vault.py` 开头的常量。
-
-- **写入规则**：只允许
-  - `add_task`：在当天日记的「待办」小节末尾追加 `- [ ] 由助手代写：内容 ⏳ 计划 📅 截止`
-  - `append_diary`：在某天日记的「日记」小节末尾追加一行「由助手代写」+ 段落
-  - `complete_task`：把与库中完全一致的一行 `- [ ]` 改成 `- [x] … ✅ 日期`（用户说做完了才做）
-  - 当天日记不存在时按 `Templates/Daily.md` 生成。只支持 Templater 的 `<% tp.file.title %>`，会去掉一个 `<%* … %>` 块；含其他 Templater 语法时改用内置格式。没有对应小节时在末尾补上。
-  - 路径必须是库内 `.md`，不能是隐藏目录、`Templates/`、同步冲突文件。
-- **读取**：`vault.scan_tasks` 解析所有 `- [ ]` 任务（跳过代码块和 `Templates/`），识别 📅 ⏳ 🛫 ✅ ❌。任务编号 = 路径 + 原文的 5 位哈希，原文变了编号就变。
-- **代写日记**：`diary_style` 取最近几篇用户亲笔写的日记（去掉标题、待办、链接、代码块和「由助手代写」段落，最多约 2000 字）作为风格参考，`write_diary` 的说明要求先看再写。
-- **同步冲突**：两台设备同时改同一篇时 Syncthing 留下 `*.sync-conflict-*.md`。读取时跳过、不允许写；`sync_note()`（回复）、早报、管理后台和 `obsidian_status` 会提醒用户合并后删除。
-- **工具**：`add_task` `list_tasks` `complete_task` `write_diary` `diary_style` `read_daily` `read_note` `search_notes` `obsidian_status`
-- **命令**：`/todo`、`/todo 内容`、`/done 编号`、`/diary [日期]`
-
-## D17 更新（覆盖上文旧默认行为）
-
-life 通过已有日记追加操作保存分类随手记。上下文计数缓存 45 秒，操作前读取实际文件。模型写入前展示确认。
-
-D20 起，报告或列表通过 core.reports 分段。同一事项的说明和建议保持相邻，独立事项间隔一行。
+- **Location:** `obsidian/vault` in the data directory, or `SECRETARY_VAULT_DIR`. Syncing is up to you.
+- **Layout:** daily notes are `Daily/YYYY-MM-DD.md` with the sections `## Tasks` and `## Diary` (`## 待办` and `## 日记` in Chinese; both are recognized in either language). For another layout change the constants at the top of `vault.py`.
+- **New daily notes** use `Templates/Daily.md` if it exists. Of Templater only `<% tp.file.title %>` is supported, and one `<%* … %>` block is removed; with anything else the built-in layout is used. Missing sections are added at the end.
+- **Writes** are limited to three, each through a temporary file:
+  - `add_task` appends `- [ ] Added by assistant: … ⏳ planned 📅 due`
+  - `append_diary` appends a marked paragraph
+  - `complete_task` checks off one line that still matches exactly
+- Only `.md` files inside the vault, never hidden folders, `Templates/` or sync conflict copies.
+- **Conflicts:** Syncthing copies (`*.sync-conflict-*.md`) are skipped, and you are told to merge and delete them.
+- **Ghost-writing:** `diary_style` returns recent passages you wrote yourself, without headings, tasks, links, code or anything written by the assistant.
+- **Tools:** `add_task` `list_tasks` `complete_task` `write_diary` `diary_style` `read_daily` `read_note` `search_notes` `obsidian_status`
+- **Commands:** `/todo`, `/todo text`, `/done id`, `/diary [date]`

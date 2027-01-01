@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from email import message_from_bytes, policy
 from email.message import EmailMessage
 from email.utils import getaddresses, parsedate_to_datetime
+from core.i18n import L
 
 FETCH_BYTES = 60_000      # only the first 60 KB of each message (headers + text, no attachments)
 FIRST_RUN_HOURS = 24      # on the first run only look at the last day
@@ -78,7 +79,7 @@ def fetch_new(acct: Account, last_uidvalidity: int | None, last_uid: int | None)
         imap.login(acct.user, acct.password)
         typ, _ = imap.select(acct.folder, readonly=True)
         if typ != "OK":
-            raise RuntimeError(f"无法打开 {acct.folder}")
+            raise RuntimeError(L(f"cannot open {acct.folder}", f"无法打开 {acct.folder}"))
         uidvalidity = int(imap.response("UIDVALIDITY")[1][0])
         if last_uidvalidity != uidvalidity or not last_uid:
             since = (datetime.now() - timedelta(hours=FIRST_RUN_HOURS)).strftime("%d-%b-%Y")
@@ -87,7 +88,7 @@ def fetch_new(acct: Account, last_uidvalidity: int | None, last_uid: int | None)
         else:
             typ, data = imap.uid("SEARCH", None, "UID", f"{last_uid + 1}:*")
         if typ != "OK":
-            raise RuntimeError("邮件检索失败，保留游标")
+            raise RuntimeError(L("mail search failed, cursor kept", "邮件检索失败，保留游标"))
         uids = sorted(u for u in map(int, (data[0] or b"").split()) if u > last_uid)[:MAX_PER_RUN]
         mails = []
         for uid in uids:
@@ -98,7 +99,7 @@ def fetch_new(acct: Account, last_uidvalidity: int | None, last_uid: int | None)
             elif mails:
                 break
             else:
-                raise RuntimeError("邮件读取失败，保留游标")
+                raise RuntimeError(L("mail fetch failed, cursor kept", "邮件读取失败，保留游标"))
         return uidvalidity, mails
     finally:
         try:

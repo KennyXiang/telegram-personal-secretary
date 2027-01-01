@@ -1,16 +1,10 @@
-# skill: chat（偶尔主动聊天）
+# chat
 
-- **权限**：`store.own`（暂停状态、话题记录）、`store.read_all`（读对话记录）、`notify.owner`、`llm.call`
-- **表**：无。状态在 kv：`chat.paused_until`、`chat.topics`（最近 15 个话题）。主动发的消息存进 `messages`（channel=`proactive`），所以用户回复时上下文连贯。
-- **流程**（`chat.tick` 每 30 分钟）：
-  1. 闸门（不调用大模型）：开启、未暂停、在时段内（默认 7–23 点）、45 分钟内没人说过话、距上次主动聊天 ≥ 3 小时；
-     然后掷骰子，概率 = 每天目标次数 ÷ 时段内的检查次数，每有一条主动消息没被回复就减半（最多减到 1/8，不会彻底停）。
-  2. 开口（一次不带工具的大模型调用）：用正常对话的系统提示（人格、记忆、今日状态）+ 最近 10 条对话 + 最近话题；模型可以决定不发。
-- **规则**：不催任务、不询问健康、学习或工作进度；不虚构经历情感，不制造依赖；不重复最近话题。
-- **工具**：`pause_chat(hours)`（用户说先别找我）、`resume_chat`
-- **命令**：`/chat`（状态与当前概率）、`/chat off`（暂停 24 小时）、`/chat on`
-- **设置**（管理后台）：开关、时段、每天大约几次（默认 1.5）、最少间隔小时数。
+Occasional small talk started by the assistant. Off by default.
 
-## D17 更新（覆盖上文旧默认行为）
-
-合并通知后冷却一小时。连续两次无回应暂停一周。近期话题不重复，重要关心需提供最近三天的原话依据。只限对话，不创建跟进。
+- **Permissions:** `store.own`, `store.read_all`, `notify.owner`, `llm.call`.
+- Every 30 minutes a free check runs first: enabled, not paused, inside the active hours, no conversation in the last 45 minutes, no notification in the last hour, minimum gap kept. Then a dice roll sized to the daily target decides; each unanswered message halves the chance, and two in a row mean a week of silence.
+- Only then is the model called, without tools. It may still decide to say nothing.
+- **Rules:** no pushing of tasks, no questions about health, study or work progress, no invented experiences, no repeated topics. Asking about an important event needs the user's own words from the last three days.
+- **Tools:** `pause_chat(hours)`, `resume_chat`. **Commands:** `/chat`, `/chat off`, `/chat on`.
+- **Settings:** switch, hours, chats per day, minimum gap.

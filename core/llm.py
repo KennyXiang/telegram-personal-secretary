@@ -9,6 +9,7 @@ import httpx
 
 from core import settings, timeutil
 from core.store import Store
+from core.i18n import L
 
 log = logging.getLogger(__name__)
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
@@ -73,9 +74,9 @@ class LLM:
         """Return the assistant message dict ({role, content, tool_calls?}).
         json_mode asks for a JSON object reply (the prompt must mention JSON)."""
         if not self.configured:
-            raise LLMError("未配置 LLM_API_KEY 或模型名")
+            raise LLMError(L("LLM_API_KEY or the model name is not configured", "未配置 LLM_API_KEY 或模型名"))
         if self.used_today() >= self.daily_token_limit:
-            raise BudgetExceeded(f"今日 token 已达上限 {self.daily_token_limit}")
+            raise BudgetExceeded(L(f"Daily limit of {self.daily_token_limit} tokens reached", f"今日 token 已达上限 {self.daily_token_limit}"))
         body: dict = {"model": self.model, "messages": messages, "temperature": temperature}
         if tools:
             body["tools"] = tools
@@ -117,7 +118,7 @@ class LLM:
 
     async def transcribe(self, data: bytes) -> str:
         if not settings.enabled(self.store, "voice") or not self.voice_ready or len(data) > 1048576:
-            raise LLMError("语音未启用或超限")
+            raise LLMError(L("Voice is off or the recording is too large", "语音未启用或超限"))
         try:
             async with httpx.AsyncClient(timeout=35) as client:
                 r = await client.post((self.asr.get("base_url") or DEFAULT_BASE_URL).rstrip("/") + "/audio/transcriptions",
@@ -127,7 +128,7 @@ class LLM:
                 r.raise_for_status()
                 return r.json()["text"].strip()[:3000]
         except (httpx.HTTPError, KeyError, ValueError):
-            raise LLMError("语音识别失败") from None
+            raise LLMError(L("Speech recognition failed", "语音识别失败")) from None
 
     async def close(self) -> None:
         await self.http.aclose()

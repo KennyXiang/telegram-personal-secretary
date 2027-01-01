@@ -4,8 +4,13 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
+from core.i18n import L
+
 _tz = ZoneInfo("UTC")
+WEEKDAYS_EN = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 WEEKDAYS = "一二三四五六日"
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+          "November", "December")
 
 
 def set_tz(name: str) -> None:
@@ -48,4 +53,13 @@ def fmt(dt: datetime | str | None) -> str:
     if isinstance(dt, str):
         dt = from_db(dt) if "+" in dt or dt.endswith("Z") else parse(dt)
     dt = dt.astimezone(_tz)
-    return f"{dt:%Y-%m-%d %H:%M} 周{WEEKDAYS[dt.weekday()]}"
+    return f"{dt:%Y-%m-%d %H:%M} " + weekday(dt)
+
+
+def weekday(dt: datetime) -> str:
+    return L(WEEKDAYS_EN[dt.weekday()], "周" + WEEKDAYS[dt.weekday()])
+
+
+def day_name(dt: datetime) -> str:
+    """For greetings: "Thu, December 31" / "12月31日，周四"."""
+    return L(f"{weekday(dt)}, {MONTHS[dt.month - 1]} {dt.day}", f"{dt.month}月{dt.day}日，{weekday(dt)}")

@@ -4,7 +4,7 @@ data
 tests
 .env
 *.md
-!prompts/*.md
+!prompts/**/*.md
 __pycache__
 
 .env.*
